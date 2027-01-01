@@ -8,6 +8,7 @@ import android.content.ContentValues
 import android.content.Intent
 import android.content.res.Configuration
 import android.net.Uri
+import android.net.http.SslError
 import android.os.Build
 import android.os.Bundle
 import android.os.Environment
@@ -21,6 +22,7 @@ import android.webkit.CookieManager
 import android.webkit.JavascriptInterface
 import android.webkit.MimeTypeMap
 import android.webkit.RenderProcessGoneDetail
+import android.webkit.SslErrorHandler
 import android.webkit.URLUtil
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
@@ -30,6 +32,7 @@ import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
+import android.widget.TextView
 import android.widget.Toast
 import android.window.OnBackInvokedCallback
 import android.window.OnBackInvokedDispatcher
@@ -100,9 +103,23 @@ class MainActivity : Activity() {
             v.evaluateJavascript(SAVE_JS.replace("SECRET", secret), null)
             changed()
         }
-        override fun onReceivedError(v: WebView, r: WebResourceRequest, e: WebResourceError) { if (r.isForMainFrame) { failed = true; findViewById<View>(R.id.error).visibility = View.VISIBLE } }
+        override fun onReceivedError(v: WebView, r: WebResourceRequest, e: WebResourceError) { if (r.isForMainFrame) broken(e.errorCode, e.description) }
+        override fun onReceivedSslError(v: WebView, h: SslErrorHandler, e: SslError) { h.cancel(); if (e.url == v.url || Uri.parse(e.url).path.let { it.isNullOrEmpty() || it == "/" }) broken(ERROR_FAILED_SSL_HANDSHAKE, "ssl ${e.primaryError}") }
         override fun doUpdateVisitedHistory(v: WebView, url: String, reload: Boolean) { catchBack(v.canGoBack()) }
         override fun onRenderProcessGone(v: WebView, d: RenderProcessGoneDetail): Boolean { (v.parent as? ViewGroup)?.removeView(v); v.destroy(); if (v === web) { makeWeb(); web.loadUrl("$server/") }; return true }
+    }
+
+    /** 어느 주소가 왜 안 열렸는지 보여 준다. */
+    private fun broken(code: Int, detail: CharSequence?) {
+        failed = true
+        val why = when (code) {
+            WebViewClient.ERROR_HOST_LOOKUP -> "주소를 찾지 못했어요. 주소에 오타가 없는지, 인터넷이 되는지 확인해 주세요."
+            WebViewClient.ERROR_CONNECT, WebViewClient.ERROR_TIMEOUT, WebViewClient.ERROR_IO -> "서버가 응답하지 않아요. 잠시 뒤 다시 열어 주세요."
+            WebViewClient.ERROR_FAILED_SSL_HANDSHAKE -> "안전한 연결을 만들지 못했어요. 휴대폰의 날짜와 시간이 맞는지 확인해 주세요."
+            else -> "인터넷 연결을 확인하고 다시 열어 주세요."
+        }
+        findViewById<TextView>(R.id.why).text = "$server\n\n$why\n\n$detail"
+        findViewById<View>(R.id.error).visibility = View.VISIBLE
     }
 
     private fun external(u: Uri) {

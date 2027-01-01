@@ -44,7 +44,7 @@ object Sync {
     }
 
     private fun run(c: Context): Boolean {
-        val ok = try { try { flush(c); fetch(c) } catch (_: Net.OtherUser) { Store.forget(); fetch(c) }; true } catch (_: Net.SignedOut) { Store.signedOut = true; Widgets.updateAll(c); true } catch (_: IOException) { false }
+        val ok = try { try { flush(c); fetch(c) } catch (_: Net.OtherUser) { Reminders.clear(c); Store.forget(); Widgets.updateAll(c, force = true); fetch(c) }; true } catch (_: Net.SignedOut) { Store.signedOut = true; Widgets.updateAll(c); true } catch (_: IOException) { false }
         if (ok) last = SystemClock.elapsedRealtime()
         if (Store.hasUnsent()) retryLater(c) else c.getSystemService(JobScheduler::class.java).cancel(FLUSH)
         return ok

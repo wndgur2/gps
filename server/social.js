@@ -26,7 +26,7 @@ export function social(origin) {
   const home = (s, how) => s.redirect(302, how ? '/?login=' + how : '/')
   function finish(q, s, who, f) {
     const user = signedIn(q)
-    if (f.link) { if (!user) return home(s, 'again'); return home(s, linkTo(user, who)?.no ?? 'linked') }
+    if (f.link) { if (!user || (f.by && f.by !== user)) return home(s, 'again'); return home(s, linkTo(user, who)?.no ?? 'linked') }
     const u = enterWith(who, q.ip); if (u.no) return home(s, u.no)
     signIn(q, s, u); f.ask && isAsk(f.ask) ? s.redirect(302, '/oauth/ask/' + f.ask) : home(s)
   }
@@ -39,8 +39,9 @@ export function social(origin) {
     const id = q.params.p; if (!known(id)) return home(s, 'fail')
     const p = ALL[id], link = q.query.link === '1', app = /^[\w-]{43}$/.test(q.query.app) ? q.query.app : null
     if (link && foreign(q)) return home(s, 'fail')
+    if (link && !app && !signedIn(q)) return home(s, 'again') // 연결은 시작한 계정에만 붙는다
     const state = rand(), verifier = rand(), mine = rand(), back = new URL(`/auth/${id}/callback`, origin(q)).href
-    flows.set(state, { id, verifier, mine: sha(mine), back, link, app, ask: isAsk(q.query.ask) ? q.query.ask : null, expires: Date.now() + 6e5 }); sweep(flows)
+    flows.set(state, { id, verifier, mine: sha(mine), back, link, app, by: app ? null : signedIn(q), ask: isAsk(q.query.ask) ? q.query.ask : null, expires: Date.now() + 6e5 }); sweep(flows)
     s.cookie('gps_flow', mine, { httpOnly: true, sameSite: 'lax', secure: q.secure, maxAge: 6e5, path: '/auth' })
     const u = new URL(p.auth); for (const [k, v] of Object.entries({ response_type: 'code', client_id: key(id, 'ID'), redirect_uri: back, state, ...p.more, ...(p.pkce && { code_challenge: sha(verifier), code_challenge_method: 'S256' }) })) u.searchParams.set(k, v)
     s.redirect(302, u.href)

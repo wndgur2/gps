@@ -50,8 +50,8 @@ object Store {
         prefs.edit().putString("server", origin).apply()
     }
 
-    /** 받아 둔 내용의 주인. 계정이 생기기 전의 서버에서 받은 것이면 null. */
-    val user: String? @Synchronized get() = base()?.str("user")
+    /** 받아 둔 내용의 주인. 계정이 생기기 전에 받은 것은 서버 주인(owner)의 것이고, 받아 둔 것이 없으면 null. */
+    val user: String? @Synchronized get() = base()?.let { it.str("user") ?: "owner" }
 
     /** 받아 둔 내용과 보내지 못한 변경을 모두 비운다. */
     @Synchronized fun forget() {

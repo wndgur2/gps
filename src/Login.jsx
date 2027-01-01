@@ -3,7 +3,7 @@ import { login, api, unsent, switchUser, stay } from './sync'
 import { say, confirm } from './ui'
 
 // 소셜 로그인을 마치고 돌아오면 주소에 결과가 붙어 온다
-const SAID = { fail: '로그인하지 못했어요. 다시 해 주세요.', cancel: '로그인을 취소했어요.', closed: '지금은 새로 가입할 수 없어요.', wait: '너무 많이 시도했어요. 잠시 뒤에 다시 해 주세요.', again: '로그인이 풀려서 연결하지 못했어요. 로그인하고 다시 연결해 주세요.', taken: '이미 다른 GPS 계정에 연결된 소셜 계정이에요.', one: '이미 같은 곳의 다른 계정이 연결되어 있어요. 먼저 해제해 주세요.', linked: '연결했어요. 이제 이 계정으로도 로그인할 수 있어요.' }
+const SAID = { fail: '로그인하지 못했어요. 다시 해 주세요.', cancel: '로그인을 취소했어요.', closed: '지금은 새로 가입할 수 없어요.', wait: '너무 많이 시도했어요. 잠시 뒤에 다시 해 주세요.', again: '로그인이 풀리거나 계정이 바뀌어서 연결하지 못했어요. 로그인하고 다시 연결해 주세요.', taken: '이미 다른 GPS 계정에 연결된 소셜 계정이에요.', one: '이미 같은 곳의 다른 계정이 연결되어 있어요. 먼저 해제해 주세요.', linked: '연결했어요. 이제 이 계정으로도 로그인할 수 있어요.' }
 const how = new URLSearchParams(location.search).get('login'); if (how) history.replaceState(history.state, '', location.pathname + location.hash)
 /** 계정 설정에서 떠났다가 돌아왔으면 'account' */
 export const arrived = ['linked', 'taken', 'one'].includes(how) ? 'account' : null

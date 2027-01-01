@@ -58,6 +58,13 @@ try {
     const s = (await Promise.all([d('/api/account', { login: 'two@a.co', password: 'second-password', current: 'first-password' }), e('/api/account', { login: 'two2@a.co', current: 'first-password' })])).map((r) => r.status); assert.equal(s.filter((x) => x === 200).length, 1, String(s))
     const inn = async (login, password) => (await device()('/api/login', { login, password })).status; assert.equal(await inn('two@a.co', 'second-password'), s[0] === 200 ? 200 : 401); assert.equal(await inn('two2@a.co', 'first-password'), s[0] === 200 ? 401 : 200)
   })
+  await ok('앱에서 시작한 소셜 연결도 시작한 계정에만 붙는다', async () => {
+    const app = device(); await social(app, 'kakao', '9100'); const { id } = await app.json('/api/account'), count = async () => (await app.json('/api/account')).social.filter((x) => x.on !== null).length
+    const back = async (sub, who) => { const v = randomBytes(32).toString('base64url'), html = await (await social(device(), 'google', sub, `?link=1${who}&app=` + sha(v, 'base64url'))).text(); return `/auth/app?code=${/gps:\/\/login\?code=([\w-]+)/.exec(html)[1]}&verifier=${v}` }
+    const late = await back('9101', '&user=' + id); await app('/api/logout', {}); await social(app, 'kakao', '9102'); assert.equal(to(await app(late)), '/?login=again'); assert.equal(await count(), 1)
+    await app('/api/logout', {}); await social(app, 'kakao', '9100'); assert.equal(to(await app(await back('9101', '&user=' + id))), '/?login=linked'); assert.equal(await count(), 2)
+    assert.equal(to(await device()('/auth/google?link=1&app=' + 'x'.repeat(43))), '/?login=again')
+  })
   await ok('MCP 승인은 화면에 보인 계정에만 열린다', async () => {
     const redirect = 'http://localhost:9/cb', b = device(), sent = (d, f) => d('/oauth/approve', Buffer.from(new URLSearchParams(f).toString()), { 'Content-Type': 'application/x-www-form-urlencoded' })
     const { client_id } = await b.json('/register', { client_name: '시험', redirect_uris: [redirect], token_endpoint_auth_method: 'none' }), open = async () => (await b('/authorize?' + new URLSearchParams({ client_id, redirect_uri: redirect, response_type: 'code', code_challenge: 'x'.repeat(43), code_challenge_method: 'S256' }))).text(), field = (h, k) => new RegExp(`name="${k}" value="([^"]+)"`).exec(h)?.[1]
@@ -67,7 +74,7 @@ try {
     const h2 = await open(); await b('/api/logout', {}); const out = await sent(b, { id: field(h2, 'id'), user: field(h2, 'user') }); assert.equal(out.status, 409); assert.match(await out.text(), /name="password"/)
   })
   await ok('꺼진 소셜은 남은 로그인 방법으로 치지 않는다', async () => {
-    const d = device(); await social(d, 'google', 'off-1'); await social(d, 'kakao', '9001', '?link=1'); assert.equal((await d.json('/api/account')).social.filter((x) => x.on !== null).length, 2); await halt(); await boot({ GOOGLE_ID: '' })
+    await halt(); await boot(); const d = device(); await social(d, 'google', 'off-1'); await social(d, 'kakao', '9001', '?link=1'); assert.equal((await d.json('/api/account')).social.filter((x) => x.on !== null).length, 2); await halt(); await boot({ GOOGLE_ID: '' })
     assert.equal((await d('/api/account/unlink', { provider: 'kakao' })).status, 400); assert.equal((await d('/api/account/unlink', { provider: 'google' })).status, 200)
   })
   await ok('가입은 열어 두지 않으면 닫혀 있다. 새 사람은 못 들어오고, 있던 사람은 들어온다', async () => { await halt(); await boot({ SIGNUP: '' }); assert.equal((await device()('/api/join', { login: 'x@a.co', password: 'long-enough-1' })).status, 403); assert.equal(to(await social(device(), 'google', '999')), '/?login=closed'); assert.equal(to(await social(device(), 'google', '7')), '/'); assert.equal((await sync(kim, kimId)).items.find((x) => x.id === 'mine').title, '김의 글'); assert.ok((await (await fetch(`${U}/p/kim-public-token-01`)).text()).includes('김의 글')) })

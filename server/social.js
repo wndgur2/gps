@@ -26,7 +26,7 @@ export function social(origin) {
   const home = (s, how) => s.redirect(302, how ? '/?login=' + how : '/')
   function finish(q, s, who, f) {
     const user = signedIn(q)
-    if (f.link) { if (!user || (f.by && f.by !== user)) return home(s, 'again'); return home(s, linkTo(user, who)?.no ?? 'linked') }
+    if (f.link) { if (!user || f.by !== user) return home(s, 'again'); return home(s, linkTo(user, who)?.no ?? 'linked') }
     const u = enterWith(who, q.ip); if (u.no) return home(s, u.no)
     signIn(q, s, u); f.ask && isAsk(f.ask) ? s.redirect(302, '/oauth/ask/' + f.ask) : home(s)
   }
@@ -39,9 +39,11 @@ export function social(origin) {
     const id = q.params.p; if (!known(id)) return home(s, 'fail')
     const p = ALL[id], link = q.query.link === '1', app = /^[\w-]{43}$/.test(q.query.app) ? q.query.app : null
     if (link && foreign(q)) return home(s, 'fail')
-    if (link && !app && !signedIn(q)) return home(s, 'again') // 연결은 시작한 계정에만 붙는다
+    // 연결은 시작한 계정에만 붙는다. 앱에서는 바깥 브라우저로 열려 쿠키가 없으므로 화면이 적어 준 계정(user)을 기억했다가 앱으로 돌아왔을 때 견준다
+    const now = signedIn(q), by = link ? String(q.query.user ?? (app ? '' : now ?? '')) : null
+    if (link && (!by || (!app && by !== now))) return home(s, 'again')
     const state = rand(), verifier = rand(), mine = rand(), back = new URL(`/auth/${id}/callback`, origin(q)).href
-    flows.set(state, { id, verifier, mine: sha(mine), back, link, app, by: app ? null : signedIn(q), ask: isAsk(q.query.ask) ? q.query.ask : null, expires: Date.now() + 6e5 }); sweep(flows)
+    flows.set(state, { id, verifier, mine: sha(mine), back, link, app, by, ask: isAsk(q.query.ask) ? q.query.ask : null, expires: Date.now() + 6e5 }); sweep(flows)
     s.cookie('gps_flow', mine, { httpOnly: true, sameSite: 'lax', secure: q.secure, maxAge: 6e5, path: '/auth' })
     const u = new URL(p.auth); for (const [k, v] of Object.entries({ response_type: 'code', client_id: key(id, 'ID'), redirect_uri: back, state, ...p.more, ...(p.pkce && { code_challenge: sha(verifier), code_challenge_method: 'S256' }) })) u.searchParams.set(k, v)
     s.redirect(302, u.href)
@@ -54,7 +56,7 @@ export function social(origin) {
     if (typeof q.query.code !== 'string') return home(s, 'cancel')
     let who; try { who = await whoIs(f.id, f, q.query.code, state) } catch (e) { console.error('소셜 로그인 실패', e.message); return home(s, 'fail') }
     if (!f.app) return finish(q, s, who, f)
-    const c = rand(); passes.set(c, { who, app: f.app, link: f.link, expires: Date.now() + 3e5 }); sweep(passes)
+    const c = rand(); passes.set(c, { who, app: f.app, link: f.link, by: f.by, expires: Date.now() + 3e5 }); sweep(passes)
     const to = 'gps://login?code=' + c; s.send(page(`<meta http-equiv="refresh" content="0;url=${to}"><h1>GPS 앱으로 돌아가세요</h1><p>앱이 저절로 열리지 않으면 아래를 누르세요.</p><a class="b" href="${to}">GPS 앱 열기</a>`))
   })
   return r

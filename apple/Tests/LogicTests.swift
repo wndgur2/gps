@@ -65,7 +65,9 @@ final class LogicTests: XCTestCase {
         func tell(_ v: String) async throws { var r = URLRequest(url: URL(string: base + "/mock")!); r.httpMethod = "POST"; r.httpBody = Data(v.utf8); _ = try await URLSession.shared.data(for: r) }
         store.setServer(base); let sync = Sync(store: store)
         var ok = await sync.refresh(); XCTAssertFalse(ok, "쿠키가 없으면 로그인이 필요하다")
-        store.setCookie("mock"); ok = await sync.refresh(); XCTAssertTrue(ok)
+        store.setCookie("mock")
+        for _ in 0..<4 where store.feed == nil { ok = await sync.refresh() } // 막 켠 시뮬레이터는 첫 연결이 8초를 넘기도 한다
+        XCTAssertTrue(ok)
         XCTAssertEqual(store.state()?.goals.count, 3); XCTAssertNotNil(Covers(store: store).image("/covers/run.jpg", 100))
         func plan(_ id: String) -> Item? { store.state()?.goals[0].plans.first { $0.id == id } }
 

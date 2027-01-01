@@ -20,7 +20,9 @@ final class HomeTests: XCTestCase {
         let field = app.textFields.firstMatch
         if field.waitForExistence(timeout: 10) { field.tap(); field.typeText("http://localhost:8099"); app.buttons["열기"].tap() }
         // 웹 화면은 로그인했다고 알리지 않는다. 쿠키가 바뀐 것만 보고 위젯에 넘어가야 한다.
-        app.webViews.buttons["로그인"].waitThenTap(); sleep(6); shot("1-app")
+        let login = app.webViews.buttons["로그인"]; XCTAssertTrue(login.waitForExistence(timeout: 30))
+        for _ in 0..<5 where !app.webViews.staticTexts["로그인됨"].exists { sleep(2); login.tap(); _ = app.webViews.staticTexts["로그인됨"].waitForExistence(timeout: 4) } // 창이 닫히는 동안의 누르기는 먹지 않는다
+        sleep(5); shot("1-app"); XCTAssertTrue(app.webViews.staticTexts["로그인됨"].exists)
 
         XCUIDevice.shared.press(.home); sleep(2)
         home.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.62)).press(forDuration: 2); sleep(1); shot("2-edit")
@@ -40,4 +42,3 @@ final class HomeTests: XCTestCase {
         XCTAssertTrue(try plans().contains("p2 done"), "위젯에서 누른 체크가 서버에 닿아야 한다")
     }
 }
-private extension XCUIElement { func waitThenTap() { _ = waitForExistence(timeout: 20); tap() } }

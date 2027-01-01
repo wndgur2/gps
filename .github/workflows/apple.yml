@@ -4,6 +4,7 @@ on:
     paths: ['apple/**', 'android/mock/**', '.github/workflows/apple.yml']
 permissions:
   contents: read
+concurrency: { group: 'apple-${{ github.ref }}', cancel-in-progress: true }
 jobs:
   check:
     strategy:

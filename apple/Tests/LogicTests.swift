@@ -111,6 +111,12 @@ final class LogicTests: XCTestCase {
         let sends = try await quicks(); XCTAssertEqual(sends, 2); await sync.refresh()
         XCTAssertTrue(store.ops().isEmpty); XCTAssertEqual(store.state()?.goals[1].plans.first { $0.id == "p6" }?.done, false, "마지막에 누른 것이 남는다")
 
+        // 한꺼번에 불러도 서로 기다리다 멈추지 않는다
+        try await tell(#"{"delay":20}"#)
+        let all = Task { await withTaskGroup(of: Void.self) { g in for i in 0..<30 { g.addTask { if i % 3 == 0 { _ = await sync.refresh() } else { await sync.push(.status("p8", i % 2 == 0 ? "done" : "todo")) } } } }; return true }
+        let late = Task { try await Task.sleep(for: .seconds(60)); all.cancel(); XCTFail("멈췄다") }
+        _ = await all.value; late.cancel(); await sync.refresh(); XCTAssertTrue(store.ops().isEmpty)
+
         // 보내다 꺼진 옛 변경이 새 변경보다 늦게 가면 안 된다
         store.enqueue(.status("p7", "done")); let dead = store.claim(store.ops()[0])!
         try FileManager.default.setAttributes([.modificationDate: Date().addingTimeInterval(-60)], ofItemAtPath: dead.file.path)

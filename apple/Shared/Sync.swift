@@ -68,11 +68,10 @@ actor Sync {
         await start()
     }
     @discardableResult private func start() async -> Bool {
-        let t = Task { await self.run() }
+        // 비우는 일은 작업이 끝나기 전에 스스로 한다. 밖에서 비우면, 먼저 깨어난 쪽이 끝난 작업을 쉬지 않고 다시 기다려 멈춘다.
+        let t = Task { defer { running = nil }; return await run() }
         running = t
-        let ok = await t.value
-        running = nil
-        return ok
+        return await t.value
     }
     private func run() async -> Bool {
         do { try await flush(); try await fetch(); return true }
@@ -91,8 +90,8 @@ actor Sync {
 
     private func flush() async throws {
         while let sending { _ = try? await sending.value }
-        let t = Task { try await self.send() }
-        sending = t; defer { sending = nil }
+        let t = Task { defer { sending = nil }; try await send() }
+        sending = t
         try await t.value
     }
     private func send() async throws {

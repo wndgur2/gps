@@ -24,7 +24,7 @@ function Card(p) {
 
 export default function Home(p) {
   const ex = createMemo(untouched), goals = createMemo(() => items().filter((y) => y.type === 'goal')), ids = (done) => goals().filter((y) => (y.status === 'done') === done).map((y) => y.id), open = createMemo(() => ids(false)), done = createMemo(() => ids(true))
-  const clear = () => { const l = ex(); remove(l); say('예시를 휴지통으로 보냈어요', () => restore(l)) }
+  const clear = () => { const l = untouched(); remove(l); say('예시를 휴지통으로 보냈어요', () => restore(l)) }
   return <div class="page home"><header><Show when={p.wide}><IconBtn label="메뉴 펴기" d={ic.menu} onClick={p.fold} /></Show><h1 class="ds-h1">모든 목표</h1><button class="ds-btn ds-btn--primary" onClick={p.add}><I d={ic.plus} />새 목표</button></header>
     <Show when={ex().length}><p class="note ex">둘러볼 수 있게 예시를 넣어 두었어요.<button onClick={clear}>예시 지우기</button></p></Show><Today go={p.go} />
     <Show when={goals().length} fallback={<div class="none1"><h2>첫 목표를 적어보세요</h2><p>왜 하고 싶은지부터 적고, 거기까지 갈 계획과 반복할 일을 붙이면 돼요.</p></div>}><div class="cards"><For each={open()}>{(i) => <Card id={i} go={p.go} />}</For></div></Show>

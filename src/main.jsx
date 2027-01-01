@@ -1,7 +1,7 @@
 import { createSignal, createMemo, createEffect, onCleanup, For, Show, Switch, Match, lazy } from 'solid-js'
 import { render } from 'solid-js/web'
 import './style.css'
-import { load, items, status, draft, unused, discard, create, update, find, peek, related, opening, text, name, rawOf, restore, trashed, pathOf, ctx, isGps, TYPES } from './store'
+import { load, items, status, draft, unused, discard, wasDraft, create, update, find, peek, related, opening, text, name, rawOf, restore, trashed, pathOf, ctx, isGps, TYPES } from './store'
 import { I, ic, IconBtn, Cover, Mark, Seg, Toasts, Pops, Confirm, say, use, menu, copyText, closePops, setTheme } from './ui'
 import { login, logout, onState, getState } from './sync'
 import { reminders, VKINDS } from '../shared/data.js'
@@ -14,12 +14,14 @@ const Graph = lazy(() => import('./Graph'))
 
 // 한눈에 화면에서 바로 적기. Enter로 이어 적고, 빈 줄에서 Enter나 Esc로 닫는다.
 function Add(p) {
-  const [on, setOn] = createSignal(false); let btn
+  const [on, setOn] = createSignal(false); let btn, box
   const put = (el) => { const title = el.value.trim(); el.value = ''; if (title) create({ type: p.k, title, links: [p.id], order: Math.max(Date.now(), ...related(p.id, p.k).map((i) => peek(i).order + 1)), status: p.k === 'system' ? 'doing' : 'todo' }); return title }
+  // 적던 중에 단축키 등으로 화면이 바뀌어도 적은 것은 남긴다
+  onCleanup(() => box && put(box))
   const shut = () => { setOn(false); setTimeout(() => btn?.focus()) }
   const key = (e) => { if (e.isComposing) return; if (e.key === 'Enter') { e.preventDefault(); put(e.target) || shut() } else if (e.key === 'Escape') { e.stopPropagation(); e.target.value = ''; shut() } }
   return <Show when={on()} fallback={<button ref={btn} class={p.n ? 'btn more' : 'empty'} onClick={() => setOn(true)}><Show when={p.n} fallback={SECT[p.k][1]}><I d={ic.plus} />{TYPES[p.k]} 추가</Show></button>}>
-    <input class="ds-input" enterkeyhint="done" aria-label={`새 ${TYPES[p.k]}`} placeholder={SECT[p.k][1]} ref={(el) => setTimeout(() => el.focus())} onKeyDown={key} onBlur={(e) => { put(e.target); setOn(false) }} /></Show>
+    <input class="ds-input" enterkeyhint="done" aria-label={`새 ${TYPES[p.k]}`} placeholder={SECT[p.k][1]} ref={(el) => { box = el; setTimeout(() => el.focus()) }} onKeyDown={key} onBlur={(e) => { put(e.target); setOn(false) }} /></Show>
 }
 function Glance(p) {
   const g = use(p.id), o = createMemo(() => opening(g().blocks)), of = (k) => related(p.id, k), next = createMemo(() => of('plan').find((i) => find(i)?.status !== 'done'))
@@ -57,7 +59,7 @@ function App() {
   }
   const edit = (f) => { setFocus(f); setMode('doc'); if (!PARTS.includes(f)) main.scrollTo(0, 0) }, swap = (m) => { setFocus(null); setMode(m); main.scrollTo(0, 0) }
   const up = () => { const y = x(); return pathOf(id()).at(-1) ?? (y && isGps(y) && y.type !== 'goal' ? related(id(), 'goal')[0] ?? 'gps' : '') }, back = () => depth > 0 ? history.back() : go(up())
-  const add = () => go(fresh('goal'), 'doc'), pops = (e) => { depth = e.state?.d ?? 0; const { id: i, sub } = parse(); show(i, { sub }) }
+  const add = () => go(fresh('goal'), 'doc'), pops = (e) => { depth = e.state?.d ?? 0; let { id: i, sub } = parse(); if (wasDraft(i)) { i = ''; history.replaceState(history.state, '', location.pathname + location.search) } show(i, { sub }) }
   const addMenu = (at) => menu(at, [{ t: '페이지', icon: ic.page, f: () => go(fresh('page')) }, { t: '데이터베이스', icon: ic.db, sub: Object.entries(VKINDS).filter(([k]) => k !== 'form').map(([k, t]) => ({ t, f: () => go(makeDb(k).id) })) }, '-', ...Object.entries(TYPES).map(([k, t]) => ({ t, mark: () => <Mark x={{ type: k }} />, f: () => go(fresh(k), 'doc') })), '-', { t: '가져오기', icon: ic.in, f: () => importInto(null, go) }], { label: '새로 만들기', find: false })
   const settings = (at) => menu(at, () => [{ t: '화면 밝기', icon: ic.eye, sub: [[null, '기기 설정대로'], ['light', '밝게'], ['dark', '어둡게']].map(([k, t]) => ({ t, on: (localStorage.theme ?? null) === k, f: () => setTheme(k) })) }, !window.GPSAndroid && 'Notification' in window && { t: '알림', icon: ic.bell, on: localStorage.bell === '1' && Notification.permission === 'granted', f: bell }, '-', { t: '가져오기', icon: ic.in, f: () => importInto(null, go) }, { t: '모두 내보내기(ZIP)', icon: ic.out, f: () => import('./port').then((m) => m.everything()).catch((e) => say(e.message)) }, { t: 'MCP 주소 복사', icon: ic.link, f: () => copyText(location.origin + '/mcp', 'MCP 주소를 복사했어요') }, ['ok', 'busy', 'off'].includes(status()) && '-', ['ok', 'busy', 'off'].includes(status()) && { t: '로그아웃', icon: ic.x, f: () => bye.showModal() }], { label: '설정', find: false })
   const bell = async () => { if (localStorage.bell === '1' && Notification.permission === 'granted') { localStorage.bell = '0'; return say('알림을 껐어요') } const ok = await Notification.requestPermission() === 'granted'; localStorage.bell = ok ? '1' : '0'; say(ok ? '이 기기에서 알림을 받아요. 앱이 열려 있을 때 알려요.' : '브라우저에서 알림을 허용해 주세요') }

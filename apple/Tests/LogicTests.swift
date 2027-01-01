@@ -1,0 +1,84 @@
+import XCTest
+
+final class LogicTests: XCTestCase {
+    private var store: Store!
+    override func setUp() { store = Store(dir: FileManager.default.temporaryDirectory.appending(path: "gps-\(UUID().uuidString)")) }
+    override func tearDown() { try? FileManager.default.removeItem(at: store.dir) }
+    private let now = Day.date("2027-01-13")!
+    private func state(_ ops: [Op] = [], on: String = "2027-01-13") -> GPSState { GPSState(feed: Sample.feed(on: now), fetchedOn: on, ops: ops) }
+
+    func testOrigin() {
+        XCTAssertEqual(Store.origin(" GPS.example.com/x "), "https://gps.example.com")
+        XCTAssertEqual(Store.origin("https://a.com:443"), "https://a.com"); XCTAssertEqual(Store.origin("https://a.com:8443/"), "https://a.com:8443")
+        XCTAssertEqual(Store.origin("http://localhost:8099"), "http://localhost:8099")
+        for bad in ["http://a.com", "https://me:pw@a.com", "ftp://a.com", "", "https://"] { XCTAssertNil(Store.origin(bad), bad) }
+    }
+    func testCookieStaysHome() {
+        store.setServer("https://a.com")
+        XCTAssertTrue(store.sameOrigin(URL(string: "https://a.com/x"))); XCTAssertFalse(store.sameOrigin(URL(string: "https://a.com.evil.com/"))); XCTAssertFalse(store.sameOrigin(URL(string: "http://a.com/")))
+    }
+    func testRoutes() {
+        for r in [Route.open("p1/b2"), .open(""), .add(type: "worry", today: false), .add(type: "plan", today: true)] { XCTAssertEqual(Route(r.url), r) }
+        XCTAssertNil(Route(URL(string: "https://open/x")!)); XCTAssertNil(Route(URL(string: "gps://open/%22%3Balert(1)")!))
+        XCTAssertEqual(Route(URL(string: "gps://add/zzz")!), .add(type: "plan", today: false))
+    }
+    func testPendingChangesShow() {
+        let s = state([.status("p3", "done"), .create(type: "plan", title: "새 계획", link: "g1", date: "2027-01-13")])
+        XCTAssertEqual(s.goal("g1")!.next.map(\.title), ["봄 10km 대회 나가기", "새 계획"])
+        XCTAssertEqual(s.today("2027-01-13").last?.title, "새 계획"); XCTAssertTrue(s.days["2027-01-16"]!.contains { $0.id == "p3" && $0.done })
+    }
+    func testNextDayUsesCalendar() {
+        let t = state().today("2027-01-15")
+        XCTAssertEqual(t.map(\.id), ["p6"]); XCTAssertEqual(state().goalNames(t[0]), "영어 회의에서 먼저 말하기")
+    }
+    func testQueue() {
+        store.enqueue(.status("p", "done")); store.enqueue(.status("p", "todo")); store.enqueue(.status("q", "done"))
+        XCTAssertEqual(store.ops().map(\.op), [.status("p", "todo"), .status("q", "done")])
+        let start = Date(); store.markSent(store.ops()[0])
+        store.dropSent(before: start); XCTAssertEqual(store.ops().count, 2, "받기 시작한 뒤에 보낸 것은 남아야 한다")
+        store.dropSent(before: Date().addingTimeInterval(1)); XCTAssertEqual(store.ops().map(\.op), [.status("q", "done")])
+    }
+    func testServerChangeClears() {
+        store.setServer("https://a.com"); store.setCookie("x"); store.enqueue(.status("p", "done")); store.setDraft("글")
+        store.clear(); XCTAssertEqual(store.session?.cookie, "x"); XCTAssertTrue(store.ops().isEmpty)
+        store.setServer("https://b.com"); XCTAssertNil(store.session?.cookie); XCTAssertNil(store.draft)
+    }
+    func testMonths() {
+        XCTAssertEqual(Day.weeks(month: "2027-01").count, 6); XCTAssertEqual(Day.weeks(month: "2026-02").count, 4)
+        XCTAssertEqual(Day.key(Day.weeks(month: "2027-01")[0][0]), "2026-12-27"); XCTAssertEqual(Day.key(Day.week(of: now)[0]), "2027-01-10")
+    }
+    func testNumbers() { XCTAssertEqual(PageView.numbers(Sample.page.lines!).compactMap { $0 }, ["1.", "2.", "•", "3."]) }
+    func testUserKinds() throws {
+        for (json, id) in [(#"{"goals":[],"user":7}"#, "7"), (#"{"goals":[],"user":"u1"}"#, "u1")] { XCTAssertEqual(try JSONDecoder().decode(Feed.self, from: Data(json.utf8)).user?.id, id) }
+        XCTAssertNil(try JSONDecoder().decode(Feed.self, from: Data(#"{"goals":[]}"#.utf8)).user)
+    }
+
+    /// 가짜 서버가 떠 있을 때만: node android/mock/server.js 8099, TEST_RUNNER_GPS_MOCK=http://localhost:8099
+    func testAgainstMockServer() async throws {
+        guard let base = ProcessInfo.processInfo.environment["GPS_MOCK"] else { throw XCTSkip("가짜 서버 없음") }
+        func tell(_ v: String) async throws { var r = URLRequest(url: URL(string: base + "/mock")!); r.httpMethod = "POST"; r.httpBody = Data(v.utf8); _ = try await URLSession.shared.data(for: r) }
+        store.setServer(base); let sync = Sync(store: store)
+        var ok = await sync.refresh(); XCTAssertFalse(ok, "쿠키가 없으면 로그인이 필요하다")
+        store.setCookie("mock"); ok = await sync.refresh(); XCTAssertTrue(ok)
+        XCTAssertEqual(store.state()?.goals.count, 3); XCTAssertNotNil(Covers(store: store).image("/covers/run.jpg", 100))
+        func plan(_ id: String) -> Item? { store.state()?.goals[0].plans.first { $0.id == id } }
+
+        await sync.push(.status("p2", "done")); XCTAssertNotNil(store.ops().first?.sent); await sync.refresh()
+        XCTAssertTrue(store.ops().isEmpty); XCTAssertTrue(plan("p2")!.done)
+
+        try await tell(#"{"down":true}"#)
+        store.enqueue(.status("p3", "done")); await sync.refresh(); XCTAssertEqual(store.ops().count, 1); XCTAssertTrue(plan("p3")!.done, "끊겨도 체크는 보인다")
+    
+        try await tell(#"{"down":false}"#); await sync.refresh(); XCTAssertTrue(store.ops().isEmpty); XCTAssertTrue(plan("p3")!.done)
+
+        try await tell(#"{"reject":true}"#)
+        await sync.push(.status("p4", "done")); XCTAssertFalse(plan("p4")!.done, "거절되면 되돌린다")
+        await sync.push(.create(type: "plan", title: "잃으면 안 되는 글")); XCTAssertEqual(store.draft, "잃으면 안 되는 글")
+        try await tell(#"{"reject":false}"#)
+
+        await sync.page("pg1"); XCTAssertEqual(store.page("pg1")?.title, "대회 준비물")
+        await sync.push(.check("pg1", "b2", true)); XCTAssertEqual(store.pendingChecks("pg1"), ["b2": true])
+        try await tell(#"{"signedOut":true}"#); ok = await sync.refresh(); XCTAssertFalse(ok); XCTAssertNil(store.session?.cookie)
+        try await tell(#"{"signedOut":false}"#)
+    }
+}

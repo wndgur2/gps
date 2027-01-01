@@ -8,9 +8,9 @@
     "build": "vite build",
     "preview": "vite preview --host 127.0.0.1 --port 5199",
     "serve": "node server/index.js",
-    "check": "node server/test.js && node --no-warnings test/editor.mjs",
+    "check": "node server/test.js && node --no-warnings test/accounts.mjs && node --no-warnings test/editor.mjs",
     "speed": "vite build && node --no-warnings test/speed.mjs",
-    "check:ui": "vite build && node --no-warnings test/ui.mjs && node --no-warnings test/features.mjs"
+    "check:ui": "vite build && node --no-warnings test/ui.mjs && node --no-warnings test/features.mjs && node --no-warnings test/login.mjs"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.3",

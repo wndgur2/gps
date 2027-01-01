@@ -12,7 +12,7 @@ export default defineConfig({
     manifest: { name: 'GPS', short_name: 'GPS', lang: 'ko', display: 'standalone', start_url: '/', background_color: '#fcfaf6', theme_color: '#fcfaf6', icons: [{ src: '/icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' }], shortcuts: [{ name: '새 목표', url: '/#new/goal' }, { name: '검색', url: '/#search' }] },
     workbox: {
       globPatterns: ['**/*.{js,css,html,svg,jpg}'], maximumFileSizeToCacheInBytes: 4e6, manifestTransforms: [(list) => ({ manifest: list.filter((e) => !/^assets\/.*\.js$/.test(e.url) || core.has(e.url)), warnings: [] })],
-      navigateFallbackDenylist: [/^\/(api|mcp|oauth|authorize|token|register|revoke|files|p|f|healthz|\.well-known)(\/|$|\?)/],
+      navigateFallbackDenylist: [/^\/(api|auth|mcp|oauth|authorize|token|register|revoke|files|p|f|healthz|\.well-known)(\/|$|\?)/],
       runtimeCaching: [{ urlPattern: sameOrigin('files'), handler: 'CacheFirst', options: { cacheName: 'photos', cacheableResponse: { statuses: [200] } } }, { urlPattern: sameOrigin('assets'), handler: 'CacheFirst', options: { cacheName: 'parts', cacheableResponse: { statuses: [200] }, expiration: { maxEntries: 300 } } }],
     },
   })],

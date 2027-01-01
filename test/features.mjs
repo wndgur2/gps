@@ -1,15 +1,15 @@
 import { chromium } from 'playwright-core'; import { spawn } from 'node:child_process'; import { mkdtempSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { join } from 'node:path'
 // 휴지통, 하위 페이지, 데이터베이스 보기, 열, 동기화 블록, 댓글, 공개, 내보내기를 실제 Chrome으로 확인한다: npm run check:ui
 const A = join(import.meta.dirname, '..'), d = mkdtempSync(join(tmpdir(), 'gps-ui2-')); process.env.DATA_DIR = d; const P = 18102, U = `http://localhost:${P}`
-const imp = (f) => import('file://' + encodeURI(A + '/server/' + f)), { setPassword } = await imp('auth.js'), dbm = await imp('db.js'), list = () => dbm.since(0), get = (id) => list().find((x) => x.id === id), named = (t) => list().find((x) => x.title === t)
-const pw = 'local-test-' + Math.random().toString(36).slice(2); setPassword(pw)
+const imp = (f) => import('file://' + encodeURI(A + '/server/' + f)), { setPassword } = await imp('auth.js'), dbm = await imp('db.js'), list = () => dbm.as('owner',()=>dbm.since(0)), get = (id) => list().find((x) => x.id === id), named = (t) => list().find((x) => x.title === t)
+const pw = 'local-test-' + Math.random().toString(36).slice(2); await setPassword(pw)
 const s = spawn('node', ['server/index.js'], { cwd: A, env: { ...process.env, PORT: P, ORIGINS: U, NODE_NO_WARNINGS: '1' }, stdio: 'inherit' }); await new Promise((r) => setTimeout(r, 900))
 const b = await chromium.launch({ channel: 'chrome' }); let bad = 0; const ok = (n, v, x) => { if (!v) bad++; console.log(v ? '통과' : '실패', n, v ? '' : JSON.stringify(x)?.slice(0, 700) ?? '') }
 const c = await b.newContext({ viewport: { width: 1280, height: 1100 }, acceptDownloads: true }); await c.grantPermissions(['clipboard-read', 'clipboard-write']); const p = await c.newPage(); p.setDefaultTimeout(5000)
 p.on('pageerror', (e) => { bad++; console.log('페이지 오류', e.stack.slice(0, 600)) })
 const K = (k) => p.keyboard.press(k), T = (t) => p.keyboard.type(t), W = (n) => p.waitForTimeout(n), html = JSON.stringify, slash = async (t) => { await T('/' + t); await W(120); await K('Enter'); await W(250) }, last = async () => { await p.locator('.ProseMirror > p').last().click(); await W(60) }
 const fresh = async (t) => { await p.click('.side [aria-label="새 페이지"]', { force: true }); await p.waitForSelector('.title'); await W(200); await T(t); await K('Enter'); await W(500); return named(t).id }, more = async (t) => { await p.click('[aria-label="페이지 메뉴"]'); await W(100); await p.click(`.pop >> text=${t}`); await W(300) }, part = async (n, f) => { try { await f() } catch (e) { bad++; console.log('멈춤', n, e.message.slice(0, 600)); await K('Escape') } }
-await p.goto(U); await p.fill('input[type=password]', pw); await K('Enter'); await p.waitForSelector('.home'); await W(900)
+await p.goto(U); await p.fill('input[name=login]', 'gps'); await p.fill('input[type=password]', pw); await K('Enter'); await p.waitForSelector('.home'); await W(900)
 
 await part('하위 페이지와 휴지통', async () => {
   const up = await fresh('위 페이지'); await slash('페이지'); await W(300); await T('아래 페이지'); await W(700); const down = named('아래 페이지'); ok('/페이지로 하위 페이지', down?.parent === up, down); ok('경로 표시', (await p.textContent('.bar')).includes('위 페이지'))

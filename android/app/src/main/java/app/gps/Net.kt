@@ -11,6 +11,8 @@ import java.net.URL
 object Net {
     class Res(val code: Int, val body: ByteArray, val etag: String?, val type: String?) { val text get() = String(body) }
     class SignedOut : IOException("signed out")
+    /** 받아 둔 내용의 주인과 지금 로그인한 사람이 다르다. */
+    class OtherUser : IOException("other user")
 
     private fun cookie(server: String): String? = CookieManager.getInstance().getCookie(server)?.split(';')?.map { it.trim() }?.firstOrNull { it.startsWith("gps=") }
 
@@ -25,6 +27,7 @@ object Net {
         try {
             c.instanceFollowRedirects = false; c.connectTimeout = 6000; c.readTimeout = 15000; c.useCaches = false
             c.setRequestProperty("Cookie", cookie)
+            Store.user?.let { c.setRequestProperty("X-GPS-User", it) }
             etag?.let { c.setRequestProperty("If-None-Match", it) }
             if (body != null) {
                 c.requestMethod = "POST"; c.doOutput = true; c.setRequestProperty("Content-Type", type)
@@ -32,6 +35,7 @@ object Net {
             }
             val code = c.responseCode
             if (code == 401) throw SignedOut()
+            if (code == 409) throw OtherUser()
             val data = (if (code >= 400) c.errorStream else c.inputStream)?.use { it.upTo(limit) } ?: ByteArray(0)
             return Res(code, data, c.getHeaderField("ETag"), c.contentType)
         } finally { c.disconnect() }

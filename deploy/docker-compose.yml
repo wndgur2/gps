@@ -8,6 +8,14 @@ services:
     ports: ["127.0.0.1:8089:8089"]
     environment:
       ORIGINS: ${ORIGINS}
+      SIGNUP: ${SIGNUP:-open}
+      QUOTA_MB: ${QUOTA_MB:-1000}
+      GOOGLE_ID: ${GOOGLE_ID:-}
+      GOOGLE_SECRET: ${GOOGLE_SECRET:-}
+      KAKAO_ID: ${KAKAO_ID:-}
+      KAKAO_SECRET: ${KAKAO_SECRET:-}
+      NAVER_ID: ${NAVER_ID:-}
+      NAVER_SECRET: ${NAVER_SECRET:-}
     volumes: ["./data:/data"]
     read_only: true
     tmpfs: ["/tmp:size=64m,noexec,nosuid"]

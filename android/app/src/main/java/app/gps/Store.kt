@@ -46,10 +46,18 @@ object Store {
 
     @Synchronized fun setServer(origin: String) {
         if (origin == server) return
-        // 다른 서버의 내용과 섞이지 않게 비운다
+        forget() // 다른 서버의 내용과 섞이지 않게 비운다
+        prefs.edit().putString("server", origin).apply()
+    }
+
+    /** 받아 둔 내용의 주인. 계정이 생기기 전의 서버에서 받은 것이면 null. */
+    val user: String? @Synchronized get() = base()?.str("user")
+
+    /** 받아 둔 내용과 보내지 못한 변경을 모두 비운다. */
+    @Synchronized fun forget() {
         dir.listFiles()?.filter { it.name.startsWith("page_") || it.name.startsWith("month_") || it.name in setOf("widget.json", "queue.json", "covers", "outbox") }?.forEach { it.deleteRecursively() }
         base = null; loaded = false; ops = null; state = null; pages.clear(); months.clear()
-        prefs.edit().putString("server", origin).remove("etag").remove("on").remove("auth").apply()
+        prefs.edit().remove("etag").remove("on").remove("auth").apply()
     }
 
     /** 로그인이 풀렸는지. */

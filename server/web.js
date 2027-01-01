@@ -1,7 +1,7 @@
 import http from 'node:http'; import https from 'node:https'; import dns from 'node:dns'; import { isIP, BlockList } from 'node:net'
 import express from 'express'
-import { join } from 'node:path'
-import { DATA, all, get, raw, ctx, save, history, keepFile, linked, newId, today, getRev } from './db.js'
+import { filesDir, enter, all, get, raw, ctx, save, history, keepFile, linked, newId, today, getRev } from './db.js'
+import { pubUser } from './accounts.js'
 import { TYPES, isGps, nameOf, propOf, propsOf, query, read, show, reminders, FIXED, dbIdOf, grouped } from '../shared/data.js'
 import { textOf, each, toHtml, pageHtml, esc } from '../shared/blocks.js'
 import { family, addRow, setValues } from '../shared/ops.js'
@@ -48,8 +48,10 @@ pub.use(['/p', '/f'], (q, r, n) => { r.set({ 'X-Robots-Tag': 'noindex', 'Cache-C
 const gone = (r) => r.status(404).send(pageHtml({ title: '찾을 수 없는 페이지예요', body: '<p>공개를 멈췄거나 주소가 바뀌었어요.</p>' }))
 const table = (db, view, url) => { const ps = (view.show ? view.show.map((i) => propOf(db, i)).filter(Boolean) : propsOf(db).slice(1)).filter((p) => p.type !== 'button'); return `<table><tr><th>${esc(propsOf(db)[0].name)}</th>${ps.map((p) => `<th>${esc(p.name)}</th>`).join('')}</tr>${query(db, view, ctx).slice(0, 1000).map((x) => `<tr><td>${url(x.id) ? `<a href="${esc(url(x.id))}">${esc(nameOf(x))}</a>` : esc(nameOf(x))}</td>${ps.map((p) => `<td>${esc(show(read(x, p, ctx), p, ctx))}</td>`).join('')}</tr>`).join('')}</table>` }
 export function render(x, { url = () => null, file, math } = {}) { const c = { name: title, url, file, math, sync: (i) => get(i)?.blocks, table: (p) => { const d = get(p.db); return d && (url(d.id) || file === undefined) ? table(d, d.views.find((v) => v.id === p.view) ?? d.views[0], url) : '' } }; return pageHtml({ title: nameOf(x), icon: x.icon, cover: x.cover && (file ? file(x.cover) : x.cover), body: (x.type === 'db' ? table(x, x.views?.[0] ?? {}, url) : '') + toHtml(x.blocks, c) + (x.type === 'db' ? '' : all().filter((y) => y.parent === x.id && !y.sync && url(y.id) && !JSON.stringify(x.blocks).includes(y.id)).map((y) => `<p class="page"><a href="${esc(url(y.id))}">${esc(nameOf(y))}</a></p>`).join('')) }) }
+// 공개 주소의 주인을 찾아 그 사람의 데이터로만 그린다
+pub.param('t', (q, r, n, t) => { const u = pubUser(t); u ? enter(u, r, n) : gone(r) })
 const root = (t) => all().find((x) => x.pub === t)
-pub.get('/p/:t/files/:f', (q, r) => { const x = root(q.params.t), n = q.params.f; if (!x || !/^[0-9a-f]{40}\.[a-z0-9]+$/.test(n)) return r.sendStatus(404); const ids = [x.id, ...family(x.id, ctx)]; if (!ids.some((i) => JSON.stringify([raw(i).blocks, raw(i).cover, raw(i).props]).includes(n))) return r.sendStatus(404); fileHead(r, n); r.sendFile(n, { root: join(DATA, 'files') }, (e) => e && !r.headersSent && r.sendStatus(404)) })
+pub.get('/p/:t/files/:f', (q, r) => { const x = root(q.params.t), n = q.params.f; if (!x || !/^[0-9a-f]{40}\.[a-z0-9]+$/.test(n)) return r.sendStatus(404); const ids = [x.id, ...family(x.id, ctx)]; if (!ids.some((i) => JSON.stringify([raw(i).blocks, raw(i).cover, raw(i).props]).includes(n))) return r.sendStatus(404); fileHead(r, n); r.sendFile(n, { root: filesDir() }, (e) => e && !r.headersSent && r.sendStatus(404)) })
 pub.get('/p/:t{/:id}', (q, r) => { const x = root(q.params.t); if (!x) return gone(r); const ids = new Set([x.id, ...family(x.id, ctx)]), y = q.params.id ? ids.has(q.params.id) && get(q.params.id) : x; if (!y || y.tpl) return gone(r); const at = `/p/${q.params.t}`; r.send(render(y, { url: (i) => i === x.id ? at : ids.has(i) && !get(i)?.tpl ? `${at}/${i}` : null, file: (u) => u.startsWith('/files/') ? at + u : u })) })
 const formOf = (t) => { for (const d of [...all().filter((x) => x.type === 'db')]) { const v = d.views?.find((w) => w.kind === 'form' && w.pub === t); if (v) return { d, v } } }
 export const formProps = (d, v) => (v.show ? ['title', ...v.show.filter((i) => i !== 'title')].map((i) => propOf(d, i)).filter(Boolean) : propsOf(d)).filter((p) => !FIXED.has(p.type) && !['files', 'relation'].includes(p.type))

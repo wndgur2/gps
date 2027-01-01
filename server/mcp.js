@@ -3,7 +3,7 @@ import { z } from 'zod'
 import { readFileSync } from 'node:fs'
 import { randomBytes } from 'node:crypto'
 import { join } from 'node:path'
-import { DATA, KINDS, STATUS, all, get, raw, ctx, save, history, version, linked, mentionedIn, newId, keepFile } from './db.js'
+import { filesDir, KINDS, STATUS, all, get, raw, ctx, save, history, version, linked, mentionedIn, newId, keepFile } from './db.js'
 import { toMd, fromMd } from '../shared/md.js'
 import { each, csv, parseCsv, textOf } from '../shared/blocks.js'
 import { PTYPES, VKINDS, COLORS, CALC, CONDS, WHEN, FIXED, TYPES, isGps, dbIdOf, propsOf, propOf, propByName, optOf, plain, read, show, query, grouped, calc, condKind, isDate, nameOf, match } from '../shared/data.js'
@@ -86,7 +86,7 @@ export function mcp() {
   })
   t('get_item', '항목 읽기', '항목 하나의 본문, 속성, 연결, 하위 페이지를 모두 읽는다. 목표라면 세운 이유, 계획, 시스템, 고민이 한 번에 나온다.', { id }, R, (a) => out(full(live(a.id))))
   t('get_blocks', '블록 읽기', '본문을 블록 단위로 읽는다. edit_blocks에 쓸 블록 id와 색, 접힘 같은 속성까지 나온다.', { id }, R, (a) => out(live(a.id).blocks ?? []))
-  t('get_image', '사진 보기', '본문이나 커버에 있는 /files/ 사진을 본다.', { path: z.string().regex(/^\/files\/[0-9a-f]{40}\.(jpg|jpeg|png|webp|gif)$/) }, R, (a) => { let b; try { b = readFileSync(join(DATA, a.path)) } catch { throw new Error('사진을 찾을 수 없습니다') } return { content: [{ type: 'image', data: b.toString('base64'), mimeType: 'image/' + a.path.split('.').pop().replace('jpg', 'jpeg') }] } })
+  t('get_image', '사진 보기', '본문이나 커버에 있는 /files/ 사진을 본다.', { path: z.string().regex(/^\/files\/[0-9a-f]{40}\.(jpg|jpeg|png|webp|gif)$/) }, R, (a) => { let b; try { b = readFileSync(join(filesDir(), a.path.slice(7))) } catch { throw new Error('사진을 찾을 수 없습니다') } return { content: [{ type: 'image', data: b.toString('base64'), mimeType: 'image/' + a.path.split('.').pop().replace('jpg', 'jpeg') }] } })
   t('get_graph', '연결 그래프', '모든 항목과 그 사이의 연결(link), 언급(mention), 포함(parent)을 준다.', {}, R, () => { const l = all().filter((x) => !x.tpl && !x.sync), e = [], ids = new Set(l.map((x) => x.id)); for (const x of l) { for (const i of x.links ?? []) if (ids.has(i)) e.push([x.id, i, 'link']); if (ids.has(x.parent)) e.push([x.id, x.parent, 'parent']); for (const y of mentionedIn(x.id)) e.push([y.id, x.id, 'mention']) } return out({ nodes: l.map((x) => ({ id: x.id, type: x.type, title: nameOf(x) })), edges: e }) })
 
   // 만들고 고치기

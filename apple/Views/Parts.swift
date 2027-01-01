@@ -93,7 +93,9 @@ struct CheckBox: View {
 /// 누르는 순간 시스템이 바로 켜진 모습을 보여 준다.
 struct CheckStyle: ToggleStyle {
     var size: CGFloat = 18
-    func makeBody(configuration c: Configuration) -> some View { CheckBox(on: c.isOn, size: size).contentShape(Rectangle()) }
+    func makeBody(configuration c: Configuration) -> some View {
+        Button { c.isOn.toggle() } label: { Label { c.label } icon: { CheckBox(on: c.isOn, size: size) }.labelStyle(.iconOnly).contentShape(Rectangle()) }.buttonStyle(.plain)
+    }
 }
 
 /// 목록의 한 줄. 계획이면 왼쪽을 눌러 체크하고, 나머지를 누르면 연다.

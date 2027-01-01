@@ -38,6 +38,12 @@ final class LogicTests: XCTestCase {
         store.dropSent(before: start); XCTAssertEqual(store.ops().count, 2, "받기 시작한 뒤에 보낸 것은 남아야 한다")
         store.dropSent(before: Date().addingTimeInterval(1)); XCTAssertEqual(store.ops().map(\.op), [.status("q", "done")])
     }
+    func testSentCheckWaitsForItsPage() {
+        store.enqueue(.check("pg1", "b2", true)); store.enqueue(.check("pg2", "x", true)); store.enqueue(.status("p", "done")); store.ops().forEach(store.markSent)
+        let later = Date().addingTimeInterval(1)
+        store.dropSent(before: later); XCTAssertEqual(store.ops().map(\.op), [.check("pg1", "b2", true), .check("pg2", "x", true)], "기본 데이터에는 페이지 내용이 없다")
+        store.dropSent(before: later, page: "pg1"); XCTAssertEqual(store.ops().map(\.op), [.check("pg2", "x", true)])
+    }
     func testServerChangeClears() {
         store.setServer("https://a.com"); store.setCookie("x"); store.enqueue(.status("p", "done")); store.setDraft("글")
         store.clear(); XCTAssertEqual(store.session?.cookie, "x"); XCTAssertTrue(store.ops().isEmpty)
@@ -78,6 +84,17 @@ final class LogicTests: XCTestCase {
 
         await sync.page("pg1"); XCTAssertEqual(store.page("pg1")?.title, "대회 준비물")
         await sync.push(.check("pg1", "b2", true)); XCTAssertEqual(store.pendingChecks("pg1"), ["b2": true])
+        await sync.refresh(); XCTAssertEqual(store.pendingChecks("pg1"), ["b2": true], "페이지를 다시 받기 전에는 체크가 남아 있다")
+        await Sync(store: store).page("pg1"); XCTAssertEqual(store.pendingChecks("pg1"), [:]); XCTAssertEqual(store.page("pg1")?.lines?.first { $0.block == "b2" }?.checked, true)
+
+        // 답을 기다리는 사이 서버를 바꾸면 옛 답도, 옛 서버의 로그아웃도 새 서버에 남지 않는다
+        for signedOut in [false, true] {
+            store.setServer(base); store.setCookie("mock"); try await tell(#"{"delay":1000,"signedOut":\#(signedOut)}"#)
+            async let old = sync.refresh(); try await Task.sleep(for: .milliseconds(300))
+            store.setServer("https://other.invalid"); store.setCookie("new"); _ = await old
+            XCTAssertNil(store.feed); XCTAssertNil(store.meta); XCTAssertEqual(store.session?.cookie, "new")
+        }
+        try await tell(#"{"delay":0,"signedOut":false}"#); store.setServer(base); store.setCookie("mock"); await sync.refresh()
         try await tell(#"{"signedOut":true}"#); ok = await sync.refresh(); XCTAssertFalse(ok); XCTAssertNil(store.session?.cookie)
         try await tell(#"{"signedOut":false}"#)
     }

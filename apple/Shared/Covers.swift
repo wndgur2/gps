@@ -15,13 +15,14 @@ struct Covers: Sendable {
         await withTaskGroup(of: Void.self) { g in for p in missing.prefix(12) { g.addTask { await one(p) } } }
     }
     private func one(_ path: String) async {
+        let server = store.session?.server
         let data: Data?
         if path.hasPrefix("/") { let r = try? await Net(store: store).call(path); data = r?.code == 200 ? r?.body : nil } else { data = await URL(string: path).asyncMap(Net.image) ?? nil }
         guard let data, let src = CGImageSourceCreateWithData(data as CFData, nil), let img = Covers.scaled(src, 1000) else { return }
         let out = NSMutableData()
         guard let d = CGImageDestinationCreateWithData(out, UTType.jpeg.identifier as CFString, 1, nil) else { return }
         CGImageDestinationAddImage(d, img, [kCGImageDestinationLossyCompressionQuality: 0.84] as CFDictionary)
-        if CGImageDestinationFinalize(d) { store.write("covers/" + file(path).lastPathComponent, out as Data) }
+        if CGImageDestinationFinalize(d), store.session?.server == server { store.write("covers/" + file(path).lastPathComponent, out as Data) }
     }
     static func scaled(_ s: CGImageSource, _ max: Int) -> CGImage? {
         CGImageSourceCreateThumbnailAtIndex(s, 0, [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true, kCGImageSourceThumbnailMaxPixelSize: max, kCGImageSourceShouldCacheImmediately: true] as CFDictionary)

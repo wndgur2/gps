@@ -105,7 +105,10 @@ struct Store: Sendable {
     }
     func drop(_ q: Queued) { try? FileManager.default.removeItem(at: q.file) }
     /// 이 시각보다 먼저 보낸 변경은 그 뒤에 받은 데이터에 들어 있으니 겹쳐 그릴 필요가 없다.
-    func dropSent(before t: Date) { for q in ops() { if let s = q.sent, s < t { drop(q) } } }
+    /// 페이지 안의 체크는 기본 데이터에 없으므로, 그 페이지를 새로 받았을 때만 지운다.
+    func dropSent(before t: Date, page: String? = nil) {
+        for q in ops() { if let s = q.sent, s < t, q.op.op == .check ? q.op.id == page : page == nil { drop(q) } }
+    }
     func pendingChecks(_ page: String) -> [String: Bool] {
         ops().reduce(into: [:]) { if $1.op.op == .check, $1.op.id == page, let b = $1.op.block { $0[b] = $1.op.checked } }
     }

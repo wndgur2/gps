@@ -26,3 +26,18 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v5
         with: { name: 'widgets-${{ matrix.os }}', path: /tmp/gps-shots }
+  home:
+    strategy:
+      fail-fast: false
+      matrix: { style: [button, plain] }
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - name: 홈 화면에서 체크
+        run: |
+          set +e; (node android/mock/server.js 8099 > /tmp/mock.log 2>&1 &) ; cd apple
+          if [ '${{ matrix.style }}' = plain ]; then sed -i '' 's/^ *Button { c.isOn.toggle() } label: .*/CheckBox(on: c.isOn, size: size).contentShape(Rectangle())/' Views/Parts.swift; fi; grep -A3 'func makeBody' Views/Parts.swift
+          xcodebuild test -project GPS.xcodeproj -scheme Home -destination 'platform=iOS Simulator,name=iPhone 17,OS=latest' -derivedDataPath build CODE_SIGN_IDENTITY=- 2>&1 > /tmp/build.log; grep -E "error:|Test Case|skipped|\*\* |없음" /tmp/build.log | sort -u; sed -n '/^TREE/,/Query chain/p' /tmp/build.log | cut -c1-220 | head -400
+          curl -s localhost:8099/mock | head -c 2500
+          for f in /tmp/gps-home/*.png; do sips -Z 900 -s format jpeg -s formatOptions 50 $f --out ${f%.png}.jpg > /dev/null; echo "SHOT ${f%.png}.jpg"; base64 -b 2000 -i ${f%.png}.jpg; echo END; done

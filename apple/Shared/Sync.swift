@@ -32,7 +32,8 @@ struct Net: Sendable {
         if let etag { r.setValue(etag, forHTTPHeaderField: "If-None-Match") }
         if let body { r.httpMethod = "POST"; r.httpBody = body; r.setValue("application/json", forHTTPHeaderField: "Content-Type") }
         let (d, res) = try await Net.session.data(for: r, delegate: Stay())
-        guard let h = res as? HTTPURLResponse else { throw Failure.later }
+        // 기다리는 사이 서버를 바꿨으면 버린다. 옛 서버의 내용이나 로그아웃이 새 서버에 섞이지 않는다.
+        guard let h = res as? HTTPURLResponse, store.session?.server == s.server else { throw Failure.later }
         if h.statusCode == 401 { throw Failure.signedOut }
         if h.statusCode == 409 { throw Failure.otherUser }
         return Reply(code: h.statusCode, body: d, etag: h.value(forHTTPHeaderField: "ETag"))
@@ -137,8 +138,9 @@ actor Sync {
     func page(_ id: String, gap: TimeInterval = 0) async {
         let file = store.url(Store.pageFile(id)), at = (try? file.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
         if let at, touched.timeIntervalSinceNow > -15 || at.timeIntervalSinceNow > -gap { return }
+        let start = Date()
         guard let p = id.addingPercentEncoding(withAllowedCharacters: .alphanumerics.union(.init(charactersIn: "-_"))), let r = try? await Net(store: store).call("/api/widget/page/" + p) else { return }
-        if r.code == 200, (try? JSONDecoder().decode(PageFeed.self, from: r.body)) != nil { store.write(Store.pageFile(id), r.body) } else if r.code == 404 { store.remove(Store.pageFile(id)) }
+        if r.code == 200, (try? JSONDecoder().decode(PageFeed.self, from: r.body)) != nil { store.write(Store.pageFile(id), r.body); store.dropSent(before: start, page: id) } else if r.code == 404 { store.remove(Store.pageFile(id)) }
     }
 }
 

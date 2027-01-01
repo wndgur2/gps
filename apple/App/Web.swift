@@ -7,6 +7,7 @@ import WebKit
 @MainActor final class WebHost: NSObject {
     let view: WKWebView
     private weak var model: AppModel?
+    private var cookies: WKHTTPCookieStore { view.configuration.websiteDataStore.httpCookieStore }
     private var ready = false
     private var login: ASWebAuthenticationSession?
     private var files: [ObjectIdentifier: URL] = [:]
@@ -19,6 +20,7 @@ import WebKit
         view = WKWebView(frame: .zero, configuration: c)
         super.init()
         c.userContentController.add(Weak(self), name: "gps")
+        cookies.add(self)
         view.navigationDelegate = self; view.uiDelegate = self; view.allowsBackForwardNavigationGestures = true
         #if os(iOS)
         view.isOpaque = false; view.backgroundColor = .clear; view.scrollView.contentInsetAdjustmentBehavior = .never
@@ -41,11 +43,10 @@ import WebKit
     }
 
     /// 위젯은 웹 화면의 쿠키를 볼 수 없어서, 로그인 쿠키를 함께 쓰는 저장소에 옮겨 둔다.
-    func shareCookie() async {
-        guard let host = Store.shared.server?.host() else { return }
-        let all = await view.configuration.websiteDataStore.httpCookieStore.allCookies()
-        let mine = all.first { $0.name == "gps" && ($0.domain == host || $0.domain == "." + host) }?.value
-        if Store.shared.setCookie(mine) { Widgets.reload() }
+    func shareCookie() async { if Store.shared.setCookie(await cookie()) { Widgets.reload() } }
+    private func cookie() async -> String? {
+        guard let host = Store.shared.server?.host() else { return nil }
+        return await cookies.allCookies().first { $0.name == "gps" && ($0.domain == host || $0.domain == "." + host) }?.value
     }
 
     fileprivate func say(_ text: String) {
@@ -89,6 +90,11 @@ private final class Weak: NSObject, WKScriptMessageHandler {
 }
 private extension Data {
     var base64URL: String { base64EncodedString().replacingOccurrences(of: "+", with: "-").replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "=", with: "") }
+}
+
+/// 로그인은 화면을 옮기지 않고 끝나서, 쿠키가 바뀌는 것을 보고 알아챈다.
+extension WebHost: WKHTTPCookieStoreObserver {
+    func cookiesDidChange(in _: WKHTTPCookieStore) { Task { if await cookie() != Store.shared.session?.cookie { model?.refresh(after: 0) } } }
 }
 
 extension WebHost: WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate, ASWebAuthenticationPresentationContextProviding {

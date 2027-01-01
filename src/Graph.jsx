@@ -1,15 +1,15 @@
 import { createSignal, createMemo, createEffect, onCleanup, For, Show, on, untrack } from 'solid-js'
 import { forceSimulation, forceLink, forceManyBody, forceX, forceY, forceCollide } from 'd3-force'
-import { items, graph, name, TYPES, STATUS, find, peek, wordsChanged } from './store'
+import { items, graph, name, KINDS, STATUS, isGps, find, peek, wordsChanged } from './store'
 import { I, ic, IconBtn, Mark, Finder } from './ui'
 
 const memo = new Map(); let view = null // 다시 열어도 자리가 그대로
-const R = { goal: 30, plan: 9, system: 10, worry: 9 }, imgs = new Map()
+const R = { goal: 30, plan: 9, system: 10, worry: 9, page: 8, db: 11 }, imgs = new Map()
 // 캔버스는 CSS 변수를 못 읽으므로 이끼 색을 실제 값으로 바꿔 쓴다
 const tones = () => { const e = document.createElement('i'); document.body.append(e); const t = Object.fromEntries(Object.entries({ ink: 'ink', bg: 'bg', plan: 'accent', system: 'info-ink', worry: 'ink-3' }).map(([k, v]) => { e.style.color = `var(--ds-${v})`; return [k, getComputedStyle(e).color] })); t.font = getComputedStyle(document.body).fontFamily; e.remove(); return t }
 
 export default function Graph(p) {
-  const [off, setOff] = createSignal(new Set()), [sel, setSel] = createSignal(null), dark = matchMedia('(prefers-color-scheme: dark)'); let c, api = {}, tone = tones(), pick = null, close = new Set()
+  const [off, setOff] = createSignal(new Set()), [sel, setSel] = createSignal(null); let c, api = {}, tone = tones(), pick = null, close = new Set()
   const net = createMemo(() => { const nodes = items().filter((x) => !off().has(x.type)), ids = new Set(nodes.map((x) => x.id)), edges = graph().edges.filter((e) => ids.has(e.source) && ids.has(e.target)); return { nodes, edges, key: nodes.map((x) => x.id + x.type).join() + edges.map((e) => e.source + e.target + e.kind).join() } })
   const near = createMemo(() => { const s = sel(); return s ? net().edges.flatMap((e) => e.source === s ? [[e.target, e.kind]] : e.target === s ? [[e.source, e.kind]] : []) : [] }), key = createMemo(() => net().key)
   createEffect(on(key, () => {
@@ -36,6 +36,7 @@ export default function Graph(p) {
         if (n.type === 'goal') { const i = x.cover && pic(x.cover); if (i) { ctx.save(); ctx.clip(); const z = Math.min(i.naturalWidth, i.naturalHeight); ctx.drawImage(i, (i.naturalWidth - z) / 2, (i.naturalHeight - z) / 2, z, z, n.x - n.r, n.y - n.r, n.r * 2, n.r * 2); ctx.restore() } else { ctx.fillStyle = x.accent; ctx.fill() } }
         else if (n.type === 'plan') { ctx.fillStyle = plan; if (x.status === 'done') ctx.globalAlpha = dim * .45; ctx.fill(); ctx.globalAlpha = dim }
         else if (n.type === 'system') { ctx.lineWidth = 5; ctx.strokeStyle = system; ctx.beginPath(); ctx.arc(n.x, n.y, n.r - 2.5, 0, 7); ctx.stroke() }
+        else if (n.type === 'page' || n.type === 'db') { const a = n.r * .9; ctx.beginPath(); ctx.roundRect(n.x - a, n.y - a, a * 2, a * 2, 4); ctx.fillStyle = bg; ctx.fill(); ctx.lineWidth = n.type === 'db' ? 4 : 2; ctx.strokeStyle = worry; ctx.stroke() }
         else { ctx.lineWidth = 2; ctx.setLineDash([3.5, 3]); ctx.strokeStyle = worry; ctx.stroke(); ctx.setLineDash([]) }
         if (n.id === sel) { ctx.lineWidth = 2.5 * s; ctx.strokeStyle = ink; ctx.beginPath(); ctx.arc(n.x, n.y, n.r + 5, 0, 7); ctx.stroke() }
         if (n.type === 'goal' || t.k > .72 || (focus && on)) { const big = n.type === 'goal', z = (big ? 15 : 12.5) * Math.max(s, big ? .8 : .85); ctx.font = `${big ? 700 : 500} ${z}px ${tone.font}`; ctx.textAlign = 'center'; ctx.textBaseline = 'top'; let l = name(x); if (l.length > 17 && !(focus && on)) l = l.slice(0, 16) + '…'; const W = ctx.measureText(l).width / 2, B = [n.x - W, n.y + n.r + 5, n.x + W, n.y + n.r + 5 + z * 1.2]; if (!(focus && on) && boxes.some((o) => o[0] < B[2] && o[2] > B[0] && o[1] < B[3] && o[3] > B[1])) continue; boxes.push(B); ctx.lineWidth = 4 * s; ctx.lineJoin = 'round'; ctx.strokeStyle = bg; ctx.strokeText(l, n.x, n.y + n.r + 5); ctx.fillStyle = ink; ctx.fillText(l, n.x, n.y + n.r + 5) }
@@ -64,12 +65,12 @@ export default function Graph(p) {
     onCleanup(() => { sim.stop(); ro.disconnect(); cancelAnimationFrame(raf); for (const k in ev) c.removeEventListener(k, ev[k]); c.removeEventListener('wheel', wheel) })
   }))
   createEffect(() => { pick = sel(); close = new Set([pick, ...near().map(([i]) => i)]); items(); wordsChanged(); api.ask?.() })
-  const flip = () => { tone = tones(); api.ask?.() }; dark.addEventListener('change', flip); onCleanup(() => dark.removeEventListener('change', flip))
+  const flip = () => { tone = tones(); api.ask?.() }; addEventListener('theme', flip); onCleanup(() => removeEventListener('theme', flip))
   const x = () => find(sel()), to = (i) => { setSel(i); api.center(i) }
   return <div class="graph"><canvas ref={c} role="img" aria-label={`항목 ${net().nodes.length}개와 연결 ${net().edges.length}개. 찾기에서 항목을 고르면 연결된 것을 읽을 수 있어요.`} />
-    <div class="gtop"><h1 class="ds-h1">그래프</h1><div class="kinds" role="group" aria-label="보이는 유형"><For each={Object.entries(TYPES)}>{([k, t]) => <button class="btn" aria-pressed={!off().has(k)} onClick={() => { const n = new Set(off()); n.has(k) ? n.delete(k) : n.add(k); setOff(n) }}>{k === 'goal' ? <i class="mark m-goal" /> : <Mark x={{ type: k }} />}{t}</button>}</For></div><Finder ids={net().nodes.map((y) => y.id)} pick={to} /></div>
+    <div class="gtop"><h1 class="ds-h1">그래프</h1><div class="kinds" role="group" aria-label="보이는 유형"><For each={Object.entries(KINDS)}>{([k, t]) => <button class="btn" aria-pressed={!off().has(k)} onClick={() => { const n = new Set(off()); n.has(k) ? n.delete(k) : n.add(k); setOff(n) }}>{k === 'goal' ? <i class="mark m-goal" /> : <Mark x={{ type: k }} />}{t}</button>}</For></div><Finder ids={net().nodes.map((y) => y.id)} pick={to} /></div>
     <div class="gzoom"><IconBtn label="확대" d={ic.plus} onClick={() => api.zoom(1.3)} /><IconBtn label="축소" d={ic.minus} onClick={() => api.zoom(1 / 1.3)} /><IconBtn label="전체 보기" d={ic.fit} onClick={() => api.fit()} /></div>
-    <Show when={x() && !off().has(x().type)}><aside aria-live="polite"><small>{TYPES[x().type]}, {STATUS[x().status]}</small><h2>{name(x())}</h2><button class="ds-btn ds-btn--primary ds-btn--sm" onClick={() => p.go(x().id)}>열기</button>
+    <Show when={x() && !off().has(x().type)}><aside aria-live="polite"><small>{KINDS[x().type]}{isGps(x()) ? ', ' + STATUS[x().status] : ''}</small><h2>{name(x())}</h2><button class="ds-btn ds-btn--primary ds-btn--sm" onClick={() => p.go(x().id)}>열기</button>
       <div class="nb"><For each={near()} fallback={<p class="note">아직 이어진 항목이 없어요.</p>}>{([i, k]) => <button onClick={() => to(i)}><Mark x={find(i)} /><span>{name(find(i))}</span><Show when={k === 'mention'}><small>언급</small></Show></button>}</For></div></aside></Show>
     <Show when={!net().nodes.length}><p class="note gempty">보여줄 항목이 없어요.</p></Show></div>
 }

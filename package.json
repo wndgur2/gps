@@ -8,8 +8,9 @@
     "build": "vite build",
     "preview": "vite preview --host 127.0.0.1 --port 5199",
     "serve": "node server/index.js",
-    "check": "node server/test.js",
-    "check:ui": "vite build && node --no-warnings test/ui.mjs"
+    "check": "node server/test.js && node --no-warnings test/editor.mjs",
+    "speed": "vite build && node --no-warnings test/speed.mjs",
+    "check:ui": "vite build && node --no-warnings test/ui.mjs && node --no-warnings test/features.mjs"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.3",
@@ -19,7 +20,13 @@
   },
   "devDependencies": {
     "d3-force": "^3.0.1",
+    "fflate": "^0.8.4",
+    "highlight.js": "^11.13.0",
     "idb-keyval": "^6.3.0",
+    "katex": "^0.19.8",
+    "lowlight": "^3.3.0",
+    "mammoth": "^1.13.1",
+    "mermaid": "^13.0.0",
     "playwright-core": "^1.66.1",
     "prosemirror-commands": "^1.7.3",
     "prosemirror-dropcursor": "^1.8.4",

@@ -1,5 +1,5 @@
 // 떠 있는 서버의 MCP를 공개 주소로 확인한다: node server/live.js https://주소
-// 10분짜리 임시 토큰을 만들어 쓰고 끝나면 지운다. 만든 시험 항목도 삭제한다.
+// 10분짜리 임시 토큰을 만들어 쓰고 끝나면 지운다. 만든 시험 항목은 휴지통을 거쳐 완전히 지운다.
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js'
 import { issue, revoke } from './auth.js'
@@ -12,5 +12,5 @@ try {
   const call = async (name, args) => { const t = performance.now(), r = await c.callTool({ name, arguments: args }); if (r.isError) throw new Error(r.content[0].text); say(name, Math.round(performance.now() - t) + 'ms'); return JSON.parse(r.content[0].text) }
   const x = await call('create_item', { type: 'plan', title: 'MCP 확인용', body: '처음 글' }); await call('append_body', { id: x.id, body: '- 덧붙인 글' })
   const y = await call('get_item', { id: x.id }); if (y.body !== '처음 글\n\n- 덧붙인 글') throw new Error('본문이 다름: ' + y.body)
-  const h = await call('list_history', { id: x.id }); if (h[0].before.body !== '처음 글') throw new Error('이력이 다름'); await call('delete_item', { id: x.id }); console.log('통과')
+  const h = await call('list_history', { id: x.id }); if (h[0].before.body !== '처음 글') throw new Error('이력이 다름'); await call('delete_item', { id: x.id }); await call('restore_item', { id: x.id }); await call('delete_item', { id: x.id }); await call('delete_forever', { ids: [x.id] }); console.log('통과')
 } catch (e) { console.error('실패', e.message); process.exitCode = 1 } finally { revoke(token); await c.close() }

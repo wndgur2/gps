@@ -5,7 +5,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 [ -f .env.deploy ] && . ./.env.deploy
 : "${GPS_HOST:?GPS_HOST에 ssh 호스트를 적어 주세요}"
-tar cz --no-xattrs --exclude node_modules --exclude dist --exclude .claude --exclude .git --exclude '.env*' --exclude data --exclude server/.call.mjs . | ssh "$GPS_HOST" 'set -e
+tar cz --no-xattrs --exclude node_modules --exclude dist --exclude .claude --exclude .git --exclude '.env*' --exclude ./data --exclude ./android --exclude server/.call.mjs . | ssh "$GPS_HOST" 'set -e
 cd /opt/gps; rm -rf src.new; mkdir src.new; tar xz -C src.new; rm -rf src.old; [ -d src ] && mv src src.old; mv src.new src; cp src/deploy/docker-compose.yml .
 docker image inspect gps:latest >/dev/null 2>&1 && docker tag gps:latest gps:previous || true
 docker compose build -q; docker compose up -d

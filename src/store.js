@@ -1,31 +1,33 @@
 import { createSignal, createMemo, createRoot, batch } from 'solid-js'
 import { createStore, setMany, values, clear } from 'idb-keyval'
 import * as net from './sync'
+import { textOf } from '../shared/blocks.js'
 
-export const TYPES = { goal: '목표', plan: '계획', system: '시스템', worry: '고민' }
-export const STATUS = { todo: '시작 전', doing: '진행 중', paused: '쉬는 중', done: '완료' }
-export const DAYS = ['일', '월', '화', '수', '목', '금', '토']
+import { TYPES, KINDS, STATUS, DAYS, GPS, isGps, read, propsOf, dbIdOf } from '../shared/data.js'
+import * as ops from '../shared/ops.js'
+export { TYPES, KINDS, STATUS, DAYS, isGps }
 export const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 export const day = (s) => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d) }
 export const shortDate = (s) => { const d = day(s); return `${d.getMonth() + 1}월 ${d.getDate()}일` }
-export const name = (x) => x?.title.trim() || '제목 없음'
+export const name = (x) => x?.title?.trim() || '제목 없음'
 
 
 // 항목마다 신호를 따로 둔다. 제목 한 글자를 고치면 그 제목을 그리는 곳만 다시 그린다.
 const db = createStore('gps', 'items'), map = new Map(), cells = new Map(), dirty = new Set()
-const [shape, bump] = createSignal(0, { equals: false }), [words, say] = createSignal(0, { equals: false }), [saving, setSaving] = createSignal('saved'), [netState, setNet] = createSignal(net.getState())
+const [shape, bump] = createSignal(0, { equals: false }), [net2, bumpNet] = createSignal(0, { equals: false }), [words, say] = createSignal(0, { equals: false }), [saving, setSaving] = createSignal('saved'), [netState, setNet] = createSignal(net.getState())
 net.onState(() => setNet(net.getState()))
 export const status = () => saving() === 'saved' && netState() !== 'local' ? netState() : saving()
 export const wordsChanged = words
 const cell = (id) => { let c = cells.get(id); if (!c) cells.set(id, c = createSignal(map.get(id))); return c }
-export const find = (id) => { if (!id) return; const x = cell(id)[0](); return x && !x.deletedAt ? x : undefined }
-export const peek = (id) => { const x = map.get(id); return x && !x.deletedAt ? x : undefined }
+export const find = (id) => { if (!id) return; const x = cell(id)[0](); return x ? x.deletedAt ? undefined : x : id === 'gps' ? GPS : undefined }
+export const peek = (id) => { const x = map.get(id); return x ? x.deletedAt ? undefined : x : id === 'gps' ? GPS : undefined }
+export const rawOf = (id) => map.get(id)
 
-const LIGHT = new Set(['title', 'blocks', 'cover', 'accent', 'updatedAt', 'sample'])
+const LIGHT = new Set(['title', 'blocks', 'cover', 'accent', 'updatedAt', 'sample', 'icon', 'font', 'small', 'wide', 'locked', 'comments', 'pub', 'every']), NET = new Set(['type', 'links', 'parent', 'order', 'deletedAt', 'tpl', 'sync'])
 function place(x) {
   const old = map.get(x.id); map.set(x.id, x); cell(x.id)[1](x)
-  const heavy = !old || Object.keys(x).some((k) => !LIGHT.has(k) && x[k] !== old[k])
-  if (heavy || (x.blocks !== old.blocks && !sameSet(mentions(x.blocks), mentions(old.blocks)))) bump(); if (!old || x.title !== old.title || x.blocks !== old.blocks) say()
+  let heavy = !old, web = !old; if (old) for (const k in x) if (x[k] !== old[k]) { if (!LIGHT.has(k)) heavy = true; if (NET.has(k)) web = true }
+  if (heavy) bump(); if (web || (x.blocks !== old.blocks && !sameSet(mentions(x.blocks), mentions(old.blocks)))) bumpNet(); if (!old || x.title !== old.title || x.blocks !== old.blocks) say()
 }
 let timer
 const put = (x) => { net.track(map.get(x.id), x); place(x); dirty.add(x.id); setSaving('saving'); clearTimeout(timer); timer = setTimeout(flush, 250) }
@@ -38,9 +40,12 @@ addEventListener('visibilitychange', () => document.hidden && flush()); addEvent
 
 const make = (x) => ({ id: crypto.randomUUID(), type: 'plan', title: '', status: 'todo', date: null, days: [], links: [], blocks: [], cover: null, accent: '#386f3b', order: Date.now(), createdAt: Date.now(), updatedAt: Date.now(), ...x })
 export function create(p) { const x = make(p); batch(() => put(x)); return x }
-export function update(id, p) { const x = map.get(id); if (x) batch(() => put({ ...x, ...p, updatedAt: Date.now() })) }
-export const remove = (ids) => batch(() => ids.forEach((i) => put({ ...map.get(i), deletedAt: Date.now() })))
-export const restore = (ids) => batch(() => ids.forEach((i) => put({ ...map.get(i), deletedAt: null, updatedAt: Date.now() })))
+export function update(id, p) { const x = map.get(id) ?? (id === 'gps' ? GPS : null); if (x) batch(() => put({ ...x, ...p, updatedAt: Date.now() })) }
+// shared/ops.js가 돌려준 바꿀 것들을 한 번에 적용한다
+export const commit = (ch) => batch(() => ch.forEach(({ id, set }) => { const x = map.get(id); set.purged ? put({ id, type: x.type, title: '', blocks: [], links: [], days: [], order: 0, purged: true, deletedAt: x.deletedAt, updatedAt: Date.now() }) : put(x || id === 'gps' ? { ...(x ?? GPS), ...set, ...(!('deletedAt' in set) && { updatedAt: Date.now() }) } : make({ id, ...set })) }))
+export const remove = (ids) => commit(ops.trash(ids.filter((i) => i !== 'gps'), ctx))
+export const restore = (ids) => batch(() => ids.forEach((i) => map.get(i)?.deletedAt && commit(ops.untrash(i, ctx))))
+export const destroy = (ids) => commit(ops.purge(ids, ctx))
 export const toggleLink = (a, b) => batch(() => {
   const x = map.get(a), y = map.get(b), on = x.links.includes(b) || y.links.includes(a)
   if (!on) return update(a, { links: [...x.links, b] })
@@ -48,28 +53,42 @@ export const toggleLink = (a, b) => batch(() => {
 })
 
 // 연결: 직접 이은 것(links)과 글 속의 @언급을 모아 양방향으로 읽는다
-const perBlock = new WeakMap(), perDoc = new WeakMap()
+const NONE = [], perBlock = new WeakMap(), perDoc = new WeakMap()
 const sameSet = (a, b) => a.size === b.size && [...a].every((x) => b.has(x))
 function walk(v, out) { if (Array.isArray(v)) v.forEach((w) => walk(w, out)); else if (v && typeof v === 'object') { if (v.type === 'mention' && v.props?.id) out.push(v.props.id); walk(v.content, out); walk(v.children, out); walk(v.rows, out); walk(v.cells, out) } return out }
-export function mentions(blocks) { let s = perDoc.get(blocks); if (!s) { s = new Set(); for (const b of blocks) { let m = perBlock.get(b); if (!m) perBlock.set(b, m = walk(b, [])); for (const i of m) s.add(i) } perDoc.set(blocks, s) } return s }
+export function mentions(blocks) { let s = perDoc.get(blocks ??= NONE); if (!s) { s = new Set(); for (const b of blocks) { let m = perBlock.get(b); if (!m) perBlock.set(b, m = walk(b, [])); for (const i of m) s.add(i) } perDoc.set(blocks, s) } return s }
 
-// items: 순서, 유형, 상태, 날짜, 연결이 바뀔 때만 새로 만든다. 제목과 글은 find(id)로 읽는다.
-export const [items, graph] = createRoot(() => {
-  const items = createMemo(() => { shape(); return [...map.values()].filter((x) => !x.deletedAt).sort((a, b) => a.order - b.order) })
+// items: 순서, 유형, 속성, 연결이 바뀔 때만 새로 만든다. 제목과 글은 find(id)로 읽는다.
+const shownItem = (x) => !x.deletedAt && !x.tpl && !x.sync && x.id !== 'gps'
+export const [items, graph, tree, groups, trashed] = createRoot(() => {
+  const items = createMemo(() => { shape(); return [...map.values()].filter(shownItem).sort((a, b) => a.order - b.order) })
   const graph = createMemo(() => {
-    const list = items(), ids = new Set(list.map((x) => x.id)), linked = new Map(list.map((x) => [x.id, new Set()])), said = new Map(list.map((x) => [x.id, new Set()])), edges = new Map()
-    const add = (a, b, kind) => { if (a === b || !ids.has(b)) return; const k = a < b ? a + b : b + a; if (!edges.has(k)) edges.set(k, { source: a, target: b, kind }); if (kind === 'link') { linked.get(a).add(b); linked.get(b).add(a) } else said.get(b).add(a) }
-    for (const x of list) for (const l of x.links) add(x.id, l, 'link')
-    for (const x of list) for (const m of mentions(map.get(x.id).blocks)) add(x.id, m, 'mention')
-    return { linked, said, edges: [...edges.values()], rank: new Map(list.map((x, i) => [x.id, i])), type: new Map(list.map((x) => [x.id, x.type])) }
+    net2(); const list = [...map.values()].filter(shownItem).sort((a, b) => a.order - b.order), ids = new Set(list.map((x) => x.id)), linked = new Map(list.map((x) => [x.id, new Set()])), said = new Map(list.map((x) => [x.id, new Set()])), edges = new Map()
+    const add = (a, b, kind) => { if (a === b || !ids.has(b)) return; const k = a < b ? a + b : b + a; if (!edges.has(k)) edges.set(k, { source: a, target: b, kind }); if (kind === 'link') { linked.get(a).add(b); linked.get(b).add(a) } else if (kind === 'mention') said.get(b).add(a) }
+    for (const x of list) for (const l of x.links ?? []) add(x.id, l, 'link')
+    for (const x of list) for (const m of mentions(x.blocks)) add(x.id, m, 'mention')
+    for (const x of list) if (x.parent) add(x.id, x.parent, 'parent')
+    return { linked, said, edges: [...edges.values()], rank: new Map(list.map((x, i) => [x.id, i])), type: new Map(list.map((x) => [x.id, x.type])), list }
   })
-  return [items, graph]
+  // 페이지 나무: 부모 id → 자식 id들
+  const tree = createMemo(() => { const g = graph(), out = new Map(); for (const x of g.list) if (!isGps(x)) { const k = x.parent && map.get(x.parent) && !map.get(x.parent).deletedAt ? x.parent : ''; out.has(k) ? out.get(k).push(x.id) : out.set(k, [x.id]) } return out })
+  const groups = createMemo(() => { shape(); const out = new Map(); for (const x of [...map.values()].sort((a, b) => a.order - b.order)) { if (x.deletedAt || x.sync) continue; const k = isGps(x) ? 'gps' : x.parent; if (!k || x.type === 'db') continue; out.has(k) ? out.get(k).push(x.id) : out.set(k, [x.id]) } return out })
+  const trashed = createMemo(() => { net2(); return [...map.values()].filter((x) => x.deletedAt && !x.purged && !x.sync).sort((a, b) => b.deletedAt - a.deletedAt).map((x) => x.id) })
+  return [items, graph, tree, groups, trashed]
 })
+// 공용 모듈에 넘기는 것. 읽은 것이 바뀌면 화면도 따라 바뀐다.
+export const ctx = { get: find, raw: (id) => map.get(id), every: () => [...map.values()], rows: (d) => (groups().get(d) ?? []).map((i) => map.get(i)).filter((x) => x && !x.deletedAt), linked: (id) => [...graph().linked.get(id) ?? []].filter((i) => map.get(i) && !map.get(i).deletedAt), newId: () => crypto.randomUUID() }
+export const dbOf = (x) => dbIdOf(x, ctx)
+export const pathOf = (id) => { const out = []; for (let x = find(id), n = 0; x?.parent && n < 20; n++) { x = find(x.parent); if (x) out.unshift(x.id) } return out }
+export const addTo = (dbId, set = {}, tpl) => { const ch = ops.addRow(find(dbId), ctx, { set, tpl }); commit(ch); return map.get(ch[0].id) }
+export const setVals = (id, vals) => { const x = map.get(id); commit(ops.setValues(x, find(dbOf(x)), vals, ctx)) }
+export const copyOf = (id, over) => { const ch = ops.duplicate(id, ctx, over); commit(ch); return ch[0].id }
+export { ops, read, propsOf }
 export const related = (id, type) => { const g = graph(), s = g.linked.get(id); return s ? [...s].filter((i) => !type || g.type.get(i) === type).sort((a, b) => g.rank.get(a) - g.rank.get(b)) : [] }
-export const isOn = (x, d) => x.date === iso(d) || (x.type === 'system' && x.status !== 'paused' && x.status !== 'done' && x.days.includes(d.getDay()))
+export const isOn = (x, d) => x.date === iso(d) || (x.type === 'system' && x.status !== 'paused' && x.status !== 'done' && x.days?.includes(d.getDay()))
 export const dayText = (x) => x.days.length === 7 ? '매일' : [1, 2, 3, 4, 5, 6, 0].filter((d) => x.days.includes(d)).map((d) => DAYS[d]).join(' ')
 
-export const text = (b) => Array.isArray(b?.content) ? b.content.map((i) => i.type === 'mention' ? name(find(i.props.id)) : i.text ?? (i.content || []).map((j) => j.text).join('')).join('') : typeof b?.content === 'string' ? b.content : ''
+export const text = (b) => b ? textOf(b, (i) => name(find(i))) : ''
 // 목표 본문 첫머리. 첫 소제목이 나오기 전까지 쓴 그대로 읽는다.
 export function opening(blocks) { const out = []; for (const b of blocks) { if (b.type === 'heading') { if (out.length) break; continue } if (text(b).trim()) out.push(b); if (out.length === 4) break } return out }
 
@@ -100,7 +119,7 @@ async function apply(list) {
   }
   if (out.length) { batch(() => out.forEach(([, n]) => place(n))); await setMany(out, db) }
 }
-const fill = (all) => batch(() => { map.clear(); all.forEach((x) => map.set(x.id, x)); for (const [id, c] of cells) c[1](map.get(id)); bump(); say() })
+const fill = (all) => batch(() => { map.clear(); all.forEach((x) => map.set(x.id, x)); for (const [id, c] of cells) c[1](map.get(id)); bump(); bumpNet(); say() })
 const wipe = async () => { clearTimeout(timer); dirty.clear(); await clear(db) }
 export async function load() {
   const all = await values(db); if (all.length) fill(all)
@@ -117,4 +136,12 @@ export function readImage(file, max = 1800) {
     i.onload = () => { const k = Math.min(1, max / Math.max(i.width, i.height)), cv = document.createElement('canvas'); cv.width = i.width * k; cv.height = i.height * k; const x = cv.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, cv.width, cv.height); x.drawImage(i, 0, 0, cv.width, cv.height); URL.revokeObjectURL(url); ok(cv.toDataURL('image/jpeg', .85)) }
     i.src = url
   })
+}
+
+const big = (n) => n > 1048576 ? (n / 1048576).toFixed(1) + 'MB' : Math.max(1, Math.round(n / 1024)) + 'KB'
+// 사진은 오프라인에서도 넣을 수 있고, 다른 파일은 서버에 바로 올린다
+export async function addFile(f) {
+  if (/^image\/(jpeg|png|webp|heic|avif)/.test(f.type)) return { kind: 'image', url: await readImage(f), name: f.name }
+  if (f.size > 1e8) throw new Error('100MB보다 작은 파일만 올릴 수 있어요'); let r; try { r = await fetch('/api/upload?name=' + encodeURIComponent(f.name), { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: f }) } catch { throw new Error('파일을 올리려면 인터넷 연결이 필요해요') }
+  if (!r.ok || !r.headers.get('content-type')?.includes('json')) throw new Error('파일을 올리지 못했어요'); const { url } = await r.json(); return { kind: f.type.startsWith('image/') ? 'image' : f.type.startsWith('video/') ? 'video' : f.type.startsWith('audio/') ? 'audio' : 'file', url, name: f.name, size: big(f.size) }
 }

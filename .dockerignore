@@ -7,3 +7,5 @@ server/.call.mjs
 .env*
 .git
 test
+android
+docs

@@ -1,15 +1,15 @@
-import { createSignal, createMemo, createEffect, onMount, onCleanup, For, Show, Switch, Match } from 'solid-js'
-import { render, Dynamic } from 'solid-js/web'
+import { createSignal, createMemo, createEffect, onCleanup, For, Show, Switch, Match, lazy } from 'solid-js'
+import { render } from 'solid-js/web'
 import './style.css'
-import { load, items, status, create, update, remove, restore, find, peek, related, graph, opening, text, name, readImage, shortDate, dayText, TYPES } from './store'
-import { I, ic, IconBtn, Cover, Mark, Links, StatusSel, TypeSel, DateIn, Days, Seg, Toasts, say, use } from './ui'
-import { login, logout } from './sync'
-import Db from './Db'
-import Graph from './Graph'
-
-const [Doc, setDoc] = createSignal(null), SECT = { plan: ['Plan', '어떤 단계로 갈지 적어보세요'], system: ['System', '반복할 것을 적어보세요'], worry: ['고민', '걸리는 것을 적어보세요'] }, KINDS = Object.keys(SECT)
-const Tick = (p) => <button class="tick" role="checkbox" aria-checked={p.x.status === 'done'} aria-label={`${name(p.x)} 완료`} onClick={() => update(p.x.id, { status: p.x.status === 'done' ? 'todo' : 'done' })}><I d={ic.check} /></button>
-const When = (p) => { const t = () => { const other = related(p.x.id, 'goal').filter((i) => i !== p.g); return [p.x.type === 'system' && dayText(p.x), p.x.date && shortDate(p.x.date), other.length && `${other.map((i) => name(find(i))).join(', ')}와 함께`].filter(Boolean).join(', ') }; return <Show when={t()}><small>{t()}</small></Show> }
+import { load, items, status, create, update, find, peek, related, opening, text, name, rawOf, restore, trashed, pathOf, ctx, isGps, TYPES } from './store'
+import { I, ic, IconBtn, Cover, Mark, Seg, Toasts, Pops, Confirm, say, use, menu, copyText, closePops, setTheme } from './ui'
+import { login, logout, onState, getState } from './sync'
+import { reminders, VKINDS } from '../shared/data.js'
+import Page, { setDoc, SECT, PARTS, Tick, When, pageMenu, importInto } from './Page'
+import Side, { Trash } from './Side'
+import Find, { visited } from './Find'
+import { makeDb } from './Db'
+const Graph = lazy(() => import('./Graph'))
 
 function Glance(p) {
   const g = use(p.id), o = createMemo(() => opening(g().blocks)), of = (k) => related(p.id, k), next = createMemo(() => of('plan').find((i) => find(i)?.status !== 'done'))
@@ -21,27 +21,6 @@ function Glance(p) {
       <For each={['system', 'worry']}>{(k) => <section><h2>{SECT[k][0]}</h2><ul class={k}><For each={of(k)} fallback={<Empty k={k} />}>{(i) => { const x = use(i); return <li classList={{ rest: x().status === 'done' || x().status === 'paused' }}><Item x={x()} /></li> }}</For></ul></section>}</For></div></div>
 }
 
-// 목표 문서 안에서 바로 쓰는 DB 줄. Enter로 다음 줄, 빈 줄에서 Backspace로 지운다.
-function Rows(p) {
-  let box; const list = createMemo(() => related(p.id, p.k)), at = (id) => setTimeout(() => document.getElementById('r-' + id)?.focus())
-  const add = (after) => { const l = list(), i = after ? l.indexOf(after) : l.length - 1, a = peek(l[i]), n = peek(l[i + 1]); at(create({ type: p.k, links: [p.id], order: !a ? Date.now() : n ? (a.order + n.order) / 2 : a.order + 1, status: p.k === 'system' ? 'doing' : 'todo' }).id) }
-  const key = (e, x) => { if (e.isComposing) return; const l = list(), i = l.indexOf(x.id); if (e.key === 'Enter') { e.preventDefault(); add(x.id) } else if (e.key === 'Backspace' && !x.title && !x.blocks.length) { e.preventDefault(); const to = l[i - 1] ?? l[i + 1]; remove([x.id]); if (to) at(to) } else if (e.key === 'ArrowDown' && l[i + 1]) at(l[i + 1]); else if (e.key === 'ArrowUp' && l[i - 1]) at(l[i - 1]) }
-  onMount(() => { if (p.focus === p.k) { box.scrollIntoView({ block: 'center' }); add() } })
-  return <section class="rows" ref={box}><h2>{SECT[p.k][0]}</h2><For each={list()}>{(i) => { const x = use(i); return <div classList={{ done: x().status === 'done' }}><Show when={p.k === 'plan'} fallback={<Mark x={x()} />}><Tick x={x()} /></Show>
-    <input id={'r-' + i} aria-label={TYPES[p.k]} placeholder={SECT[p.k][1]} value={x().title} onInput={(e) => update(i, { title: e.target.value })} onKeyDown={(e) => key(e, x())} /><When x={x()} g={p.id} /><IconBtn label={`${name(x())} 열기`} d={ic.open} onClick={() => p.go(i)} /></div> }}</For>
-    <button class="btn" onClick={() => add()}><I d={ic.plus} />{TYPES[p.k]} 추가</button></section>
-}
-
-function Page(p) {
-  let title; const x = use(p.id), goal = () => x().type === 'goal', said = createMemo(() => [...graph().said.get(p.id) ?? []])
-  onMount(() => { if (!x().title && !p.focus) title.focus() })
-  return <article class="doc"><Show when={goal()}><Cover g={x()} class="photo" /></Show><div class="sheet"><textarea ref={title} class="title" rows="1" aria-label="제목" placeholder="제목 없음" value={x().title} onInput={(e) => update(p.id, { title: e.target.value.replace(/\n/g, '') })} onKeyDown={(e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); document.querySelector('.ProseMirror')?.focus() } }} />
-    <dl class="props"><Show when={!goal()}><dt>유형</dt><dd><TypeSel x={x()} /></dd></Show><dt>상태</dt><dd><StatusSel x={x()} /></dd><dt>날짜</dt><dd><DateIn x={x()} /></dd><Show when={x().type === 'system'}><dt>요일</dt><dd><Days x={x()} /></dd></Show><Show when={!goal()}><dt>연결</dt><dd><Links x={x()} /></dd></Show></dl>
-    <Show when={Doc()}><Dynamic component={Doc()} x={x()} focus={KINDS.includes(p.focus) ? null : p.focus} onBlocks={(blocks) => update(p.id, { blocks })} /></Show>
-    <Show when={goal()}><For each={KINDS}>{(k) => <Rows id={p.id} k={k} go={p.go} focus={p.focus} />}</For></Show>
-    <Show when={said().length}><section class="rows said"><h2>이 페이지를 언급한 곳</h2><For each={said()}>{(i) => <button class="ti" onClick={() => p.go(i)}><Mark x={find(i)} /><span>{name(find(i))}</span></button>}</For></section></Show></div></article>
-}
-
 function Login(p) {
   const [err, setErr] = createSignal(''), [busy, setBusy] = createSignal(false)
   const go = async (e) => { e.preventDefault(); setBusy(true); setErr(''); try { await login(new FormData(e.target).get('password')); p.done?.() } catch (r) { setErr(r.message); setBusy(false) } }
@@ -49,46 +28,73 @@ function Login(p) {
 }
 const Plain = (p) => <div class="login"><h1 class="ds-h1">{p.t}</h1><p>{p.d}</p><button class="ds-btn ds-btn--primary" onClick={() => location.reload()}>다시 열기</button></div>
 
-const NAV = [['', '모든 목표', ic.grid], ['db', '데이터베이스', ic.db], ['graph', '그래프', ic.graph]], SAY = { saving: '저장 중', busy: '동기화 중', ok: '동기화됨', off: '오프라인, 이 기기에 저장됨', out: '로그인이 필요해요', saved: '이 기기에 저장됨', error: '저장하지 못했어요' }
+const coarse = matchMedia('(pointer:coarse)').matches, narrow = matchMedia('(max-width:760px)'), mac = /Mac/.test(navigator.platform), FIXED = { '': 'GPS', graph: '그래프', trash: '휴지통' }
+// 주소: #항목, #항목/블록, #gps, #graph, #trash, #search, #new/유형
+const parse = () => { const [a, b] = decodeURIComponent(location.hash.slice(1)).split('/'); return { id: a === 'db' ? 'gps' : a, sub: b ?? null } }
 function App() {
-  let main, file, bye, depth = 0
-  const [id, setId] = createSignal(location.hash.slice(1)), [mode, setMode] = createSignal('glance'), [focus, setFocus] = createSignal(null)
-  const goals = createMemo(() => items().filter((x) => x.type === 'goal').map((x) => x.id)), x = () => find(id()), open = createMemo(() => x()?.id), isGoal = createMemo(() => x()?.type === 'goal'), here = () => open() ? null : ['db', 'graph'].includes(id()) ? id() : ''
-  const show = (i, m) => { setFocus(null); setMode(m); setId(i); main?.scrollTo(0, 0) }
-  const go = (i, m = 'glance') => { if (location.hash.slice(1) !== i) history.pushState({ d: ++depth }, '', i ? '#' + i : location.pathname + location.search); show(i, m) }
-  const edit = (f) => { setFocus(f); setMode('doc'); if (!KINDS.includes(f)) main.scrollTo(0, 0) }, swap = (m) => { setFocus(null); setMode(m); main.scrollTo(0, 0) }
-  const back = () => depth > 0 ? history.back() : go(open() && !isGoal() ? related(id(), 'goal')[0] ?? 'db' : '')
-  const add = () => go(create({ type: 'goal', status: 'doing' }).id, 'doc')
-  const drop = () => {
-    const i = id(), g = isGoal(), own = g ? related(i).filter((y) => peek(y).type !== 'goal' && related(y, 'goal').length === 1) : [], ids = [i, ...own], up = g ? '' : related(i, 'goal')[0] ?? 'db', t = `'${name(peek(i))}'${own.length ? `와 딸린 항목 ${own.length}개` : ''}를 삭제했어요`
-    go(up); remove(ids); say(t, () => { restore(ids); go(i) })
+  let main, bye, depth = 0
+  const first = parse(), [id, setId] = createSignal(first.id), [mode, setMode] = createSignal(first.sub ? 'doc' : 'glance'), [focus, setFocus] = createSignal(first.sub), [near, setNear] = createSignal(null), [finding, setFinding] = createSignal(false), [drawer, setDrawer] = createSignal(false), [wide, setWide] = createSignal(localStorage.wide === '1'), [pane, setPane] = createSignal(null), [pane2, setPane2] = createSignal(null)
+  const x = () => find(id()), open = createMemo(() => x()?.id), isGoal = createMemo(() => x()?.type === 'goal'), goals = createMemo(() => items().filter((y) => y.type === 'goal').map((y) => y.id))
+  const fresh = (t, o) => create({ type: TYPES[t] ? t : t === 'db' ? 'db' : 'page', ...(TYPES[t] && { status: ['goal', 'system'].includes(t) ? 'doing' : 'todo' }), ...o }).id
+  const show = (i, o = {}) => {
+    closePops(); setDrawer(false); setNear(null); setPane(null)
+    if (i === 'search') { setFinding(true); i = '' } else if (i === 'new') { i = fresh(o.sub ?? 'page'); o = { mode: 'doc' }; history.replaceState(history.state, '', '#' + i) }
+    setFocus(o.focus ?? (i === 'new' ? null : o.sub) ?? null); setMode(o.mode ?? (o.sub || o.focus ? 'doc' : 'glance')); setId(i); main?.scrollTo(0, 0); if (peek(i)) visited(i)
   }
-  const pop = (e) => { depth = e.state?.d ?? 0; show(location.hash.slice(1), 'glance') }
-  const key = (e) => { if ((e.metaKey || e.ctrlKey) && e.key === 'e' && isGoal()) { e.preventDefault(); swap(mode() === 'doc' ? 'glance' : 'doc') } }
-  const mention = (e) => { const a = e.target.closest?.('a[data-mention]'); if (!a) return; e.preventDefault(); if (peek(a.dataset.mention)) go(a.dataset.mention) }
-  addEventListener('popstate', pop); addEventListener('keydown', key, true); addEventListener('click', mention); onCleanup(() => { removeEventListener('popstate', pop); removeEventListener('keydown', key, true); removeEventListener('click', mention) })
-  createEffect(() => { document.title = x() ? name(x()) : NAV.find(([k]) => k && k === id())?.[1] ?? 'GPS' })
-  const Nav = (p) => <For each={NAV}>{([k, t, d]) => <button class={p.class} aria-current={here() === k ? 'page' : undefined} onClick={() => go(k)}><I d={d} />{t}</button>}</For>
-  return <div class="app">
-    <nav class="side" aria-label="메뉴"><Nav class="row" /><div class="list"><For each={goals()}>{(g) => <button class="row" aria-current={g === id() ? 'page' : undefined} onClick={() => go(g)}><Cover g={find(g)} class="thumb" /><span>{name(find(g))}</span></button>}</For><button class="row quiet" onClick={add}><I d={ic.plus} />새 목표</button></div>
-      <p class="st" role="status">{SAY[status()]}<Show when={['ok', 'busy', 'off'].includes(status())}><button onClick={() => bye.showModal()}>로그아웃</button></Show></p></nav>
+  const go = (i, o = {}) => {
+    if (typeof o === 'string') o = { mode: o }; i ??= ''
+    if (o.peek && o.peek !== 'full' && !narrow.matches && peek(i)) { closePops(); setPane2(null); visited(i); return setNear({ id: i, how: o.peek }) }
+    if (parse().id !== i || location.hash.includes('/')) history.pushState({ d: ++depth }, '', i ? '#' + i : location.pathname + location.search); show(i, o)
+  }
+  const edit = (f) => { setFocus(f); setMode('doc'); if (!PARTS.includes(f)) main.scrollTo(0, 0) }, swap = (m) => { setFocus(null); setMode(m); main.scrollTo(0, 0) }
+  const up = () => { const y = x(); return pathOf(id()).at(-1) ?? (y && isGps(y) && y.type !== 'goal' ? related(id(), 'goal')[0] ?? 'gps' : '') }, back = () => depth > 0 ? history.back() : go(up())
+  const add = () => go(fresh('goal'), 'doc'), pops = (e) => { depth = e.state?.d ?? 0; const { id: i, sub } = parse(); show(i, { sub }) }
+  const addMenu = (at) => menu(at, [{ t: '페이지', icon: ic.page, f: () => go(fresh('page')) }, { t: '데이터베이스', icon: ic.db, sub: Object.entries(VKINDS).filter(([k]) => k !== 'form').map(([k, t]) => ({ t, f: () => go(makeDb(k).id) })) }, '-', ...Object.entries(TYPES).map(([k, t]) => ({ t, mark: () => <Mark x={{ type: k }} />, f: () => go(fresh(k), 'doc') })), '-', { t: '가져오기', icon: ic.in, f: () => importInto(null, go) }], { label: '새로 만들기', find: false })
+  const settings = (at) => menu(at, () => [{ t: '화면 밝기', icon: ic.eye, sub: [[null, '기기 설정대로'], ['light', '밝게'], ['dark', '어둡게']].map(([k, t]) => ({ t, on: (localStorage.theme ?? null) === k, f: () => setTheme(k) })) }, !window.GPSAndroid && 'Notification' in window && { t: '알림', icon: ic.bell, on: localStorage.bell === '1' && Notification.permission === 'granted', f: bell }, '-', { t: '가져오기', icon: ic.in, f: () => importInto(null, go) }, { t: '모두 내보내기(ZIP)', icon: ic.out, f: () => import('./port').then((m) => m.everything()).catch((e) => say(e.message)) }, { t: 'MCP 주소 복사', icon: ic.link, f: () => copyText(location.origin + '/mcp', 'MCP 주소를 복사했어요') }, ['ok', 'busy', 'off'].includes(status()) && '-', ['ok', 'busy', 'off'].includes(status()) && { t: '로그아웃', icon: ic.x, f: () => bye.showModal() }], { label: '설정', find: false })
+  const bell = async () => { if (localStorage.bell === '1' && Notification.permission === 'granted') { localStorage.bell = '0'; return say('알림을 껐어요') } const ok = await Notification.requestPermission() === 'granted'; localStorage.bell = ok ? '1' : '0'; say(ok ? '이 기기에서 알림을 받아요. 앱이 열려 있을 때 알려요.' : '브라우저에서 알림을 허용해 주세요') }
+  const key = (e) => {
+    const cmd = e.metaKey || e.ctrlKey, k = e.key.toLowerCase(), typing = e.target.closest?.('.ProseMirror,input,textarea,select')
+    if (e.key === 'Escape' && near() && !typing && !document.querySelector('.pop,dialog[open]')) return setNear(null); if (!cmd || e.altKey) return
+    if (k === 'e' && isGoal() && !e.shiftKey && !near()) { e.preventDefault(); swap(mode() === 'doc' ? 'glance' : 'doc') }
+    else if ((k === 'k' || k === 'p') && !e.shiftKey) { if (k === 'k' && e.target.closest?.('.ProseMirror') && !getSelection().isCollapsed) return; e.preventDefault(); e.stopPropagation(); closePops(); setFinding(true) }
+    else if (k === '\\') { e.preventDefault(); foldSide() } else if (k === 'l' && e.shiftKey) { e.preventDefault(); setTheme(document.documentElement.dataset.theme === 'dark' || (!document.documentElement.dataset.theme && matchMedia('(prefers-color-scheme:dark)').matches) ? 'light' : 'dark') }
+  }
+  const foldSide = () => { if (narrow.matches) return setDrawer(!drawer()); setWide(!wide()); localStorage.wide = wide() ? '1' : '0' }
+  // 글 속 링크. 이 앱의 주소면 안에서 연다.
+  const tap = (e) => { const a = e.target.closest?.('a[href]'); if (!a || e.defaultPrevented || e.button) return; if (a.dataset.mention) { e.preventDefault(); return peek(a.dataset.mention) && go(a.dataset.mention) } if (!a.closest('[contenteditable]')?.classList.contains('ProseMirror')) return; let u; try { u = new URL(a.href) } catch { return } e.preventDefault(); if (u.origin === location.origin && u.hash && u.pathname === '/') { const [i, sub] = u.hash.slice(1).split('/'); history.pushState({ d: ++depth }, '', u.hash); show(i, { sub }) } else if (getSelection().isCollapsed) window.open(u.href, '_blank', 'noopener') }
+  addEventListener('popstate', pops); addEventListener('keydown', key, true); addEventListener('click', tap); onCleanup(() => { removeEventListener('popstate', pops); removeEventListener('keydown', key, true); removeEventListener('click', tap) })
+  createEffect(() => { document.title = x() ? name(x()) : FIXED[id()] ?? 'GPS' }); if (['search', 'new'].includes(first.id)) show(first.id, { sub: first.sub })
+  const Bar = (p) => { const y = () => find(p.id) ?? {}, n = () => (y().comments ?? []).filter((c) => !c.to && !c.done).length, star = () => update(p.id, { fav: y().fav ? null : Date.now() }); return <><span class="sp" /><Show when={n()}><button class="btn" onClick={() => p.pane('comments')}><I d={ic.say} />{n()}</button></Show><Show when={p.id !== 'gps'}><IconBtn label={y().fav ? '즐겨찾기에서 빼기' : '즐겨찾기'} class={y().fav ? 'on' : ''} d={ic.star} onClick={star} /></Show><IconBtn label="페이지 메뉴" d={ic.more} onClick={(e) => pageMenu(e.currentTarget, p.id, p.go, { pane: p.pane })} /></> }
+  const Path = (p) => <div class="crumbs"><For each={pathOf(p.id).length ? pathOf(p.id) : isGps(find(p.id)) && find(p.id).type !== 'goal' ? related(p.id, 'goal') : []}>{(g) => <><button class="btn" onClick={() => go(g)}><Mark x={find(g)} /><span>{name(find(g))}</span></button></>}</For></div>
+  const TABS = [['', '목표', ic.grid], ['gps', 'GPS', ic.db], ['search', '검색', ic.search, () => setFinding(true)], ['graph', '그래프', ic.graph], ['menu', '메뉴', ic.menu, () => setDrawer(!drawer())]]
+  return <div class="app" classList={{ noside: wide(), drawer: drawer() }}><Show when={drawer()}><div class="shade" onClick={() => setDrawer(false)} /></Show>
+    <Side cur={id} go={go} search={() => setFinding(true)} addGoal={add} addMenu={addMenu} settings={settings} mac={mac} />
     <main ref={main}><Switch>
-      <Match when={open()}><header class="bar"><IconBtn label="뒤로" d={ic.back} onClick={back} />
-        <Show when={isGoal()} fallback={<div class="crumbs"><For each={related(open(), 'goal')}>{(g) => <button class="btn" onClick={() => go(g)}><Mark x={find(g)} /><span>{name(find(g))}</span></button>}</For></div>}><Seg label="보기 방식" opts={{ glance: '한눈에', doc: '문서' }} value={mode()} pick={swap} /></Show>
-        <span class="sp" /><Show when={isGoal()}><IconBtn label="커버 사진 바꾸기" d={ic.image} onClick={() => file.click()} /></Show><IconBtn label="삭제" d={ic.trash} onClick={drop} />
-        <input ref={file} type="file" accept="image/*" hidden onChange={async (e) => { const f = e.target.files[0], i = id(); e.target.value = ''; if (f) try { update(i, { cover: await readImage(f) }) } catch (r) { say(r.message) } }} /></header>
-        <Show when={open()} keyed>{(i) => <Show when={isGoal() && mode() === 'glance'} fallback={<Page id={i} focus={focus()} go={go} />}><Glance id={i} go={go} edit={edit} /></Show>}</Show></Match>
-      <Match when={id() === 'db'}><Db go={go} /></Match><Match when={id() === 'graph'}><Graph go={go} /></Match>
-      <Match when={true}><div class="page home"><header><h1 class="ds-h1">모든 목표</h1><button class="ds-btn ds-btn--primary" onClick={add}><I d={ic.plus} />새 목표</button></header><Show when={items().some((y) => y.sample)}><p class="note">지금 보이는 내용은 예시예요. 고치거나 지워도 괜찮아요.</p></Show>
+      <Match when={open()}><header class="bar"><IconBtn label="메뉴 접기와 펴기" class="fold" d={ic.menu} onClick={foldSide} /><IconBtn label="뒤로" d={ic.back} onClick={back} />
+        <Show when={isGoal()} fallback={<Path id={open()} />}><Seg label="보기 방식" opts={{ glance: '한눈에', doc: '문서' }} value={mode()} pick={swap} /></Show><Bar id={open()} go={go} pane={(k) => { if (k && isGoal()) setMode('doc'); setPane(k) }} /></header>
+        <Show when={open()} keyed>{(i) => <Show when={isGoal() && mode() === 'glance'} fallback={<Page id={i} focus={focus()} go={go} show={pane()} pane={setPane} />}><Glance id={i} go={go} edit={edit} /></Show>}</Show></Match>
+      <Match when={id() === 'graph'}><Graph go={go} /></Match><Match when={id() === 'trash'}><Trash go={go} /></Match>
+      <Match when={trashed().includes(id())}><div class="page"><h1 class="ds-h1">{name(rawOf(id()))}</h1><p class="note">휴지통에 있는 페이지예요.</p><p class="ask"><button class="ds-btn ds-btn--primary" onClick={() => restore([id()])}>되살리기</button><button class="ds-btn" onClick={() => go('trash')}>휴지통 보기</button></p></div></Match>
+      <Match when={id()}><div class="page"><h1 class="ds-h1">페이지를 찾지 못했어요</h1><p class="note">지워졌거나 주소가 바뀌었어요.</p><p class="ask"><button class="ds-btn ds-btn--primary" onClick={() => go('')}>모든 목표 보기</button></p></div></Match>
+      <Match when={true}><div class="page home"><header><Show when={wide()}><IconBtn label="메뉴 펴기" d={ic.menu} onClick={foldSide} /></Show><h1 class="ds-h1">모든 목표</h1><button class="ds-btn ds-btn--primary" onClick={add}><I d={ic.plus} />새 목표</button></header><Show when={items().some((y) => y.sample)}><p class="note">지금 보이는 내용은 예시예요. 고치거나 지워도 괜찮아요.</p></Show>
         <div class="cards"><For each={goals()}>{(i) => { const g = use(i), o = createMemo(() => opening(g().blocks)[0]), n = createMemo(() => related(i, 'plan').find((y) => find(y)?.status !== 'done')); return <button class="card" onClick={() => go(i)}><Cover g={g()} class="photo" now /><b>{name(g())}</b><Show when={o()}><span class="w">{text(o())}</span></Show><Show when={n()}><span class="n"><Mark x={find(n())} />{name(find(n()))}</span></Show></button> }}</For></div></div></Match></Switch></main>
-    <nav class="tabs" aria-label="아래 메뉴"><Nav /></nav>
-    <Show when={status() === 'out'}><div class="again"><Login again /></div></Show>
-    <dialog class="ds-dialog" ref={bye} closedby="any"><h2>로그아웃할까요?</h2><p>이 기기에서만 지워지고, 서버의 내용은 그대로 있어요.</p><div class="ds-dialog-actions"><button class="ds-btn" onClick={() => bye.close()}>닫기</button><button class="ds-btn ds-btn--primary" onClick={() => { bye.close(); logout().catch((e) => say(e.message)) }}>로그아웃</button></div></dialog><Toasts /></div>
+    <Show when={near() && find(near().id)}><Show when={near()} keyed>{(n) => <><Show when={n.how === 'center'}><div class="veil" onClick={() => setNear(null)} /></Show><aside class={'peek ' + n.how} aria-label={name(peek(n.id))}><header class="bar"><IconBtn label="닫기" d={ic.x} onClick={() => setNear(null)} /><IconBtn label="전체 화면으로 열기" d={ic.open} onClick={() => go(n.id, 'doc')} /><Bar id={n.id} go={go} pane={setPane2} /></header><Page id={n.id} go={go} show={pane2()} pane={setPane2} /></aside></>}</Show></Show>
+    <nav class="tabs" aria-label="아래 메뉴"><For each={TABS}>{([k, t, d, f]) => <button aria-current={id() === k && !drawer() ? 'page' : undefined} aria-expanded={k === 'menu' ? drawer() : undefined} onClick={() => f ? f() : go(k)}><I d={d} />{t}</button>}</For></nav>
+    <Show when={finding()}><Find go={go} close={() => setFinding(false)} /></Show><Show when={status() === 'out'}><div class="again"><Login again /></div></Show>
+    <dialog class="ds-dialog" ref={bye} closedby="any"><h2>로그아웃할까요?</h2><p>이 기기에서만 지워지고, 서버의 내용은 그대로 있어요.</p><div class="ds-dialog-actions"><button class="ds-btn" onClick={() => bye.close()}>닫기</button><button class="ds-btn ds-btn--primary" onClick={() => { bye.close(); logout().catch((e) => say(e.message)) }}>로그아웃</button></div></dialog><Pops /><Confirm /><Toasts /></div>
 }
 function Root(p) {
   const [h, set] = createSignal(p.how)
   return <Switch fallback={<App />}><Match when={h() === 'login'}><Login done={() => set('ready')} /></Match><Match when={h() === 'setup'}><Plain t="비밀번호를 먼저 정해 주세요" d="서버에서 비밀번호를 정하면 여기서 로그인할 수 있어요." /></Match><Match when={h() === 'offline'}><Plain t="서버에 연결하지 못했어요" d="이 기기에서 처음 열 때는 인터넷 연결이 필요해요." /></Match></Switch>
 }
+// 알림. 안드로이드 앱에서는 앱이 직접 알린다.
+const due = new WeakMap(), pad = (n) => String(n).padStart(2, '0'), now = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}` }
+let seen = now(); const ring = async () => { const t = now(); if (localStorage.bell !== '1' || t === seen || !('Notification' in window) || Notification.permission !== 'granted') return void (seen = t); const from = seen; seen = t; for (const x of ctx.every()) { if (x.deletedAt) continue; let l = due.get(x); if (!l) due.set(x, l = reminders(x, ctx)); for (const r of l) if (r.at > from && r.at <= t) { const o = { body: '알림', tag: r.id + r.at, icon: '/icon.svg' }; try { const n = new Notification(r.title, o); n.onclick = () => { window.focus(); location.hash = r.id } } catch { (await navigator.serviceWorker?.getRegistration())?.showNotification(r.title, o) } } } }
+if (!window.GPSAndroid) setInterval(ring, 20000)
+// 안드로이드 위젯은 서버 값을 읽으므로, 다 올라간 뒤 새로 고치라고 알린다
+let busy = false; onState(() => { const s = getState(); if (s === 'busy') busy = true; else if (s === 'ok' && busy) { busy = false; window.GPSAndroid?.refresh?.() } })
+if (localStorage.theme) document.documentElement.dataset.theme = localStorage.theme
+if (coarse) document.documentElement.classList.add('touch')
 // 편집기는 첫 화면을 그린 뒤 미리 불러 둔다
 const warm = () => import('./Doc').then((m) => setDoc(() => m.default))
 load().then((how) => { render(() => <Root how={how} />, document.getElementById('root')); requestAnimationFrame(() => setTimeout(warm)) })

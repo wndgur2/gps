@@ -30,16 +30,12 @@ jobs:
         uses: actions/upload-artifact@v5
         with: { name: 'widgets-${{ matrix.os }}', path: /tmp/gps-shots }
   home:
-    strategy: { fail-fast: false, matrix: { style: [plain, button] } }
     runs-on: macos-26
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
       - run: |
           (node android/mock/server.js 8099 > /tmp/mock.log 2>&1 &) ; curl -fsS --retry 30 --retry-delay 1 --retry-connrefused localhost:8099/mock > /dev/null
-      - if: matrix.style == 'button'
-        run: |
-          sed -i '' 's/^ *Label { c.label } icon: \(.*\)$/Button { c.isOn.toggle() } label: { Label { c.label } icon: \1 }.buttonStyle(.plain)/' apple/Views/Parts.swift; grep -A3 'func makeBody' apple/Views/Parts.swift
       - name: 시뮬레이터 켜기
         run: |
           for i in $(seq 30); do U=$(xcrun simctl list devices available | grep -m1 'iPhone 17 (' | grep -oE '[0-9A-F-]{36}') && break; sleep 5; done; xcrun simctl bootstatus "$U" -b > /dev/null; echo "SIM=$U" >> "$GITHUB_ENV"
@@ -49,4 +45,4 @@ jobs:
           set -o pipefail; xcodebuild test -project GPS.xcodeproj -scheme Home -destination "id=$SIM" -derivedDataPath build CODE_SIGN_IDENTITY=- 2>&1 | tee /tmp/build.log | grep -E "error:|Test Case|\*\* |^TREE|^ .*label: '" | cut -c1-220
       - if: always()
         uses: actions/upload-artifact@v5
-        with: { name: 'home-${{ matrix.style }}', path: /tmp/gps-home }
+        with: { name: 'home', path: /tmp/gps-home }

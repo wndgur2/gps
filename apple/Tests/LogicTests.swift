@@ -74,16 +74,14 @@ final class LogicTests: XCTestCase {
     func testAgainstMockServer() async throws {
         guard let base = ProcessInfo.processInfo.environment["GPS_MOCK"] else { throw XCTSkip("가짜 서버 없음") }
         func tell(_ v: String) async throws { var r = URLRequest(url: URL(string: base + "/mock")!); r.httpMethod = "POST"; r.httpBody = Data(v.utf8); _ = try await URLSession.shared.data(for: r) }
-        // 시뮬레이터가 localhost를 찾다가 몇 분씩 멈출 때가 있어 숫자 주소를 쓴다
+        // 막 켠 시뮬레이터는 처음 얼마 동안 연결이 멈추곤 한다. 1초 간격으로 열 번 잇달아 바로 답할 때까지 기다린다.
         var quick = 0
-        for i in 0..<30 where quick < 5 {
-            for h in ["localhost", "127.0.0.1"] {
-                let at = Date(); var r = URLRequest(url: URL(string: "http://\(h):8099/mock")!); r.timeoutInterval = 8
-                var e = "ok"; do { _ = try await URLSession(configuration: .ephemeral).data(for: r) } catch { e = "\((error as NSError).code)" }
-                let t = -at.timeIntervalSinceNow; print("NET \(i) \(h) \(e) \(t)"); if h != "localhost" { quick = e == "ok" && t < 1 ? quick + 1 : 0 }
-            }
+        for _ in 0..<60 where quick < 10 {
+            let at = Date(); var r = URLRequest(url: URL(string: base + "/mock")!); r.timeoutInterval = 8
+            let ok = (try? await URLSession(configuration: .ephemeral).data(for: r)) != nil
+            quick = ok && -at.timeIntervalSinceNow < 1 ? quick + 1 : 0; try await Task.sleep(for: .seconds(1))
         }
-        XCTAssertEqual(quick, 5, "가짜 서버가 답하지 않는다")
+        XCTAssertEqual(quick, 10, "가짜 서버가 답하지 않는다")
         Net.patience = 60; store.setServer(base); let sync = Sync(store: store)
         var ok = await sync.refresh(); XCTAssertFalse(ok, "쿠키가 없으면 로그인이 필요하다")
         store.setCookie("mock")

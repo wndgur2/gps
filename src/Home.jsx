@@ -1,5 +1,5 @@
 import { createMemo, For, Show } from 'solid-js'
-import { items, find, peek, related, opening, text, name, remove, restore, isOn, day, shortDate, today, lateBy, DAYS } from './store'
+import { items, find, peek, related, opening, text, name, remove, restore, isOn, day, shortDate, today, DAYS } from './store'
 import { I, ic, IconBtn, Cover, Mark, say, use } from './ui'
 import { Tick } from './Page'
 
@@ -14,13 +14,12 @@ function Today(p) {
   const stay = new Set(), alive = (x) => { const g = related(x.id, 'goal'); return !g.length || g.some((i) => find(i)?.status !== 'done') }
   const list = createMemo(() => { const d = day(today()), l = items().filter((x) => alive(x) && (x.type === 'system' ? isOn(x, d) : x.type === 'plan' && x.date && x.date.slice(0, 10) <= today() && (x.status !== 'done' || stay.has(x.id)))); l.forEach((x) => x.type === 'plan' && stay.add(x.id)); return l.sort((a, b) => (a.type === 'system') - (b.type === 'system') || (a.date ?? '').localeCompare(b.date ?? '')).map((x) => x.id) })
   return <Show when={list().length}><section class="tdy"><h2>오늘 <small>{shortDate(today())} {DAYS[day(today()).getDay()]}요일</small></h2><ul><For each={list()}>{(i) => { const x = use(i), goals = () => related(i, 'goal').map((g) => name(find(g))).join(', ')
-    return <li classList={{ done: x().status === 'done' }}><Show when={x().type === 'plan'} fallback={<span class="sy"><Mark x={x()} /></span>}><Tick x={x()} /></Show><button class="t" onClick={() => p.go(i)}><span>{name(x())}</span><small><Show when={lateBy(x())}><em class="late">{lateBy(x())}일 지남</em></Show>{goals()}</small></button></li> }}</For></ul></section></Show>
+    return <li classList={{ done: x().status === 'done' }}><Show when={x().type === 'plan'} fallback={<span class="sy"><Mark x={x()} /></span>}><Tick x={x()} /></Show><button class="t" onClick={() => p.go(i)}><span>{name(x())}</span><small>{[x().type === 'plan' && x().date.slice(0, 10) !== today() && shortDate(x().date), goals()].filter(Boolean).join(', ')}</small></button></li> }}</For></ul></section></Show>
 }
 
 function Card(p) {
-  const g = use(p.id), o = createMemo(() => opening(g().blocks)[0]), plans = createMemo(() => related(p.id, 'plan')), left = createMemo(() => plans().filter((y) => find(y)?.status !== 'done')), n = () => left()[0]
-  const meta = () => [plans().length && `계획 ${plans().length}개 중 ${plans().length - left().length}개 완료`, g().date && g().status !== 'done' && `${shortDate(g().date)}까지`].filter(Boolean).join(', ')
-  return <button class="card" onClick={() => p.go(p.id)}><Cover g={g()} class="photo" now /><b>{name(g())}</b><Show when={o()}><span class="w">{text(o())}</span></Show><Show when={n() && g().status !== 'done'}><span class="n"><Mark x={find(n())} />{name(find(n()))}</span></Show><Show when={meta()}><small>{meta()}</small></Show></button>
+  const g = use(p.id), o = createMemo(() => opening(g().blocks)[0]), n = createMemo(() => related(p.id, 'plan').find((y) => find(y)?.status !== 'done'))
+  return <button class="card" onClick={() => p.go(p.id)}><Cover g={g()} class="photo" now /><b>{name(g())}</b><Show when={o()}><span class="w">{text(o())}</span></Show><Show when={n() && g().status !== 'done'}><span class="n"><Mark x={find(n())} />{name(find(n()))}</span></Show></button>
 }
 
 export default function Home(p) {

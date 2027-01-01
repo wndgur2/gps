@@ -13,8 +13,6 @@ export const shortDate = (s) => { const d = day(s); return `${d.getMonth() + 1}�
 const [now, setNow] = createSignal(iso(new Date())), tickDay = () => setNow(iso(new Date()))
 export const today = now
 setInterval(tickDay, 60000); addEventListener('visibilitychange', tickDay)
-// 끝내지 않은 계획이 며칠 지났는지. 지나지 않았으면 0
-export const lateBy = (x) => x.type === 'plan' && x.status !== 'done' && x.date ? Math.max(0, Math.round((day(today()) - day(x.date)) / 864e5)) : 0
 export const name = (x) => x?.title?.trim() || '제목 없음'
 
 

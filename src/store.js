@@ -120,11 +120,11 @@ async function apply(list) {
   if (out.length) { batch(() => out.forEach(([, n]) => place(n))); await setMany(out, db) }
 }
 const fill = (all) => batch(() => { map.clear(); all.forEach((x) => map.set(x.id, x)); for (const [id, c] of cells) c[1](map.get(id)); bump(); bumpNet(); say() })
-const wipe = async () => { clearTimeout(timer); dirty.clear(); await clear(db) }
+const drop = () => { clearTimeout(timer); dirty.clear() }, wipe = async () => { drop(); await clear(db) }
 export async function load() {
   const all = await values(db); if (all.length) fill(all)
   const seed = async () => { const s = samples(); await setMany(s.map((x) => [x.id, x]), db); fill(s) }
-  const how = await net.start({ raw: (id) => map.get(id), every: () => [...map.values()], empty: () => !all.length, apply, wipe,
+  const how = await net.start({ raw: (id) => map.get(id), every: () => [...map.values()], empty: () => !all.length, apply, drop, wipe,
     first: async (list) => { if (list.length) { await wipe(); await setMany(list.map((x) => [x.id, x]), db); fill(list) } else if (!map.size) await seed() } })
   if (how === 'local' && !all.length) await seed()
   return how

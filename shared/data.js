@@ -102,6 +102,8 @@ export function query(db, view, ctx, more = {}) {
   if (q) { const ps = propsOf(db).filter((p) => !['files', 'button'].includes(p.type)); r = r.filter((x) => ps.some((p) => show(read(x, p, ctx), p, ctx).toLowerCase().includes(q))) }
   return sorted(r, view?.sorts, db, ctx)
 }
+// 숨긴 묶음을 가리키는 값들. 숫자 묶음은 예전에 ₩1,000처럼 보이는 글자로 저장했다.
+export const hideKeys = (p, g) => p?.type === 'number' ? [g.id, g.name] : [g.id]
 // 묶기: [{ id, name, color, rows }]
 export function grouped(rows, pid, db, ctx, v = {}) {
   const p = propOf(db, pid); if (!p) return [{ id: '', name: '', rows }]
@@ -110,7 +112,7 @@ export function grouped(rows, pid, db, ctx, v = {}) {
   for (const x of rows) { const r = read(x, p, ctx); if (blank(r) && p.type !== 'checkbox') add('', `${p.name} 없음`, x); else if (p.type === 'relation') r.forEach((i) => add(i, nameOf(ctx.get(i)), x)); else if (p.type === 'multi') r.forEach((i) => add(i, optOf(p, i)?.name ?? i, x)); else if (p.type === 'checkbox') add(String(r), '', x); else if (p.options) add(r, r, x); else if (isDate(r)) { const m = v.by === 'day' ? r.s.slice(0, 10) : v.by === 'year' ? r.s.slice(0, 4) : r.s.slice(0, 7); add(m, m.length === 7 ? `${m.slice(0, 4)}년 ${+m.slice(5)}월` : m.length === 4 ? m + '년' : dateText({ s: m }), x) } else { const t = show(r, p, ctx); add(p.type === 'number' ? String(r) : t, t, x) } }
   let g = [...out.values()]; if (!p.options && p.type !== 'checkbox') g.sort((a, b) => a.id === '' ? 1 : b.id === '' ? -1 : a.id.localeCompare(b.id, 'ko', { numeric: true })); else if (out.has('')) g = [out.get(''), ...g.filter((x) => x.id !== '')]
   const ord = v.order ?? []; if (ord.length) g.sort((a, b) => { const i = ord.indexOf(a.id), j = ord.indexOf(b.id); return (i < 0 ? 999 : i) - (j < 0 ? 999 : j) })
-  const hide = new Set(v.hide ?? []); return g.filter((x) => !hide.has(x.id) && !(p.type === 'number' && hide.has(x.name)) && (!v.noEmpty || x.rows.length))
+  const hide = new Set(v.hide ?? []); return g.filter((x) => !hideKeys(p, x).some((k) => hide.has(k)) && (!v.noEmpty || x.rows.length))
 }
 // 값 쓰기: 바뀔 항목들의 set을 준다. 시스템 속성과 반대쪽 관계형도 처리한다.
 export function write(x, p, v, ctx) {

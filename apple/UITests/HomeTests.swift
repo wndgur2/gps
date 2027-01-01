@@ -35,10 +35,16 @@ final class HomeTests: XCTestCase {
         login()
         XCUIDevice.shared.press(.home); sleep(2)
         home.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.62)).press(forDuration: 2); sleep(1); shot("2-edit")
-        try found(home.buttons["Edit"], "Edit").tap(); sleep(1)
-        try found(home.buttons["Add Widget"], "Add Widget").tap(); sleep(2); shot("3-gallery")
-        let search = try found(home.searchFields.firstMatch, "search"); search.tap(); search.typeText("GPS"); sleep(2); shot("4-search")
-        try found(home.collectionViews.cells.matching(NSPredicate(format: "label CONTAINS 'GPS'")).firstMatch, "GPS cell").tap(); sleep(3); shot("5-pages")
+        // 막 설치한 앱의 위젯은 조금 뒤에야 목록에 나온다. 없으면 목록을 닫았다가 다시 연다.
+        let cell = home.collectionViews.cells.matching(NSPredicate(format: "label CONTAINS 'GPS'")).firstMatch
+        for n in 0..<8 {
+            try found(home.buttons["Edit"], "Edit").tap(); sleep(1)
+            try found(home.buttons["Add Widget"], "Add Widget").tap(); sleep(2)
+            let search = try found(home.searchFields.firstMatch, "search"); search.tap(); search.typeText("GPS"); shot("3-search")
+            if n == 7 || cell.waitForExistence(timeout: 8) { break }
+            home.buttons["Close"].firstMatch.tap(); sleep(8)
+        }
+        try found(cell, "GPS cell").tap(); sleep(3); shot("5-pages")
         for _ in 0..<3 { home.swipeLeft(); sleep(1) } // 목표 한눈에 세 크기 다음이 작은 다음 단계
         shot("6-next")
         try found(home.buttons.matching(NSPredicate(format: "label ENDSWITH 'Add Widget'")).firstMatch, "Add").tap(); sleep(2)

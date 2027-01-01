@@ -14,9 +14,11 @@ struct Net: Sendable {
     private final class Secure: NSObject, URLSessionTaskDelegate {
         func urlSession(_: URLSession, task: URLSessionTask, willPerformHTTPRedirection _: HTTPURLResponse, newRequest r: URLRequest) async -> URLRequest? { r.url?.scheme == "https" ? r : nil }
     }
+    /// 막 켠 시뮬레이터는 느려서, 검사에서만 첫 요청 전에 늘린다
+    nonisolated(unsafe) static var patience: TimeInterval = 8
     private static let session: URLSession = {
         let c = URLSessionConfiguration.ephemeral
-        c.timeoutIntervalForRequest = 8; c.timeoutIntervalForResource = 20; c.httpShouldSetCookies = false; c.httpCookieAcceptPolicy = .never; c.urlCache = nil
+        c.timeoutIntervalForRequest = patience; c.timeoutIntervalForResource = max(20, patience); c.httpShouldSetCookies = false; c.httpCookieAcceptPolicy = .never; c.urlCache = nil
         return URLSession(configuration: c)
     }()
 

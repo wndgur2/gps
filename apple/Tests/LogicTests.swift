@@ -74,10 +74,10 @@ final class LogicTests: XCTestCase {
     func testAgainstMockServer() async throws {
         guard let base = ProcessInfo.processInfo.environment["GPS_MOCK"] else { throw XCTSkip("가짜 서버 없음") }
         func tell(_ v: String) async throws { var r = URLRequest(url: URL(string: base + "/mock")!); r.httpMethod = "POST"; r.httpBody = Data(v.utf8); _ = try await URLSession.shared.data(for: r) }
-        store.setServer(base); let sync = Sync(store: store)
+        Net.patience = 60; store.setServer(base); let sync = Sync(store: store)
         var ok = await sync.refresh(); XCTAssertFalse(ok, "쿠키가 없으면 로그인이 필요하다")
         store.setCookie("mock")
-        for _ in 0..<4 where store.feed == nil { ok = await sync.refresh() } // 막 켠 시뮬레이터는 첫 연결이 8초를 넘기도 한다
+        ok = await sync.refresh()
         XCTAssertTrue(ok)
         XCTAssertEqual(store.state()?.goals.count, 3); XCTAssertNotNil(Covers(store: store).image("/covers/run.jpg", 100))
         func plan(_ id: String) -> Item? { store.state()?.goals[0].plans.first { $0.id == id } }
@@ -108,7 +108,7 @@ final class LogicTests: XCTestCase {
         try await tell(#"{"clear":true,"delay":300}"#); let other = Sync(store: store)
         store.enqueue(.status("p6", "done")); async let a = sync.refresh(); try await Task.sleep(for: .milliseconds(100))
         await other.push(.status("p6", "todo")); _ = await a
-        let sends = try await quicks(); XCTAssertEqual(sends, 2); await sync.refresh()
+        await sync.refresh(); let sends = try await quicks(); XCTAssertEqual(sends, 2)
         XCTAssertTrue(store.ops().isEmpty); XCTAssertEqual(store.state()?.goals[1].plans.first { $0.id == "p6" }?.done, false, "마지막에 누른 것이 남는다")
 
         // 한꺼번에 불러도 서로 기다리다 멈추지 않는다

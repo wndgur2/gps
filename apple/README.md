@@ -26,4 +26,10 @@ node ../android/mock/server.js     # 가짜 서버(8099)
 TEST_RUNNER_GPS_MOCK=http://localhost:8099 xcodebuild test -project GPS.xcodeproj -scheme GPS -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO
 ```
 
-위젯을 크기마다 밝은 화면과 어두운 화면으로 그린 그림이 `/tmp/gps-shots`에 남습니다. PR을 올리면 GitHub에서 Mac과 아이폰 시뮬레이터로 같은 검사를 하고, 시뮬레이터 홈 화면에 위젯을 놓고 체크해 보는 검사(`Home` 스킴)도 합니다.
+위젯을 크기마다 밝은 화면과 어두운 화면으로 그린 그림이 `/tmp/gps-shots`에 남습니다. PR을 올리면 GitHub에서 Mac과 아이폰 시뮬레이터로 같은 검사를 하고, 시뮬레이터에서 앱에 로그인해 첨부도 열어 봅니다.
+
+위젯을 바꿨으면 홈 화면에 위젯을 놓고 체크해 보는 검사도 직접 돌립니다. 영어로 설정한 시뮬레이터와 가짜 서버가 필요합니다. 막 켠 시뮬레이터는 위젯 목록이 늦게 나와 실패할 수 있어서 GitHub에서는 돌리지 않습니다.
+
+```bash
+xcodebuild test -project GPS.xcodeproj -scheme Home -destination 'platform=iOS Simulator,name=iPhone 17' CODE_SIGN_IDENTITY=-
+```

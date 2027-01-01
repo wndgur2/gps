@@ -19,17 +19,20 @@ export async function setPassword(p, login = 'gps') {
   return tx(() => { const u = byLogin(login); const id = u?.id ?? addUser({ login, name: login, pw, ...(!userOf(OWNER) && { id: OWNER }) }); if (u) acc.prepare('update users set pw=? where id=?').run(pw, id); acc.prepare('delete from tokens where user=?').run(id); return id })
 }
 // 같은 곳에서 너무 자주 하지 못하게 한다
-const limit = (max, ms) => { const m = new Map(), of = (k) => (m.get(k) ?? []).filter((t) => Date.now() - t < ms); return { full: (k) => of(k).length >= max, hit: (k) => { if (m.size > 1e4) m.clear(); m.set(k, [...of(k), Date.now()]) }, clear: (k) => m.delete(k) } }
-const fails = limit(10, 9e5), joins = limit(10, 36e5)
+const limit = (max, ms) => { const m = new Map(), of = (k) => (m.get(k) ?? []).filter((t) => Date.now() - t < ms); return { count: (k) => of(k).length, full: (k) => of(k).length >= max, hit: (k) => { if (m.size > 1e4) m.clear(); m.set(k, [...of(k), Date.now()]) }, undo: (k) => m.set(k, of(k).slice(0, -1)) } }
+const fails = limit(10, 9e5), joins = limit(10, 36e5), misses = limit(Infinity, 9e5)
+// 여러 곳에서 한 계정을 노리면 답을 늦춘다. 잠그면 남이 일부러 틀려 주인을 막을 수 있다.
+const slow = (k) => { const n = misses.count(k); return n < 10 ? null : new Promise((r) => setTimeout(r, Math.min(500 * 2 ** (n - 10), 8000))) }
 /** 맞으면 사용자 id, 틀리면 null, 너무 많이 틀렸으면 'wait' */
 export async function checkPassword(login, p, ip) {
   if (fails.full(ip)) return 'wait'
   fails.hit(ip) // 확인하는 동안 한꺼번에 보내도 세도록 먼저 적는다
-  const u = byLogin(tidyLogin(login)), ok = typeof p === 'string' && p.length <= 500 && await opens(u?.pw ?? NOBODY, p)
-  if (!ok || !u?.pw) return null
-  fails.clear(ip); return u.id
+  const name = tidyLogin(login).slice(0, 200); await slow(name)
+  const u = byLogin(name), ok = typeof p === 'string' && p.length <= 500 && await opens(u?.pw ?? NOBODY, p)
+  if (!ok || !u?.pw) { misses.hit(name); return null }
+  fails.undo(ip); return u.id // 이번 한 번만 뺀다. 모두 지우면 자기 계정으로 로그인하며 남의 비밀번호를 계속 맞혀 볼 수 있다
 }
-export const canJoin = () => process.env.SIGNUP !== 'closed'
+export const canJoin = () => process.env.SIGNUP === 'open'
 const refuse = (status, m) => { throw Object.assign(new Error(m), { status, say: true }) }
 export async function join(login, p, ip) {
   login = tidyLogin(login)

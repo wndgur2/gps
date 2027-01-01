@@ -42,7 +42,7 @@ npm run serve             # http://localhost:8089, MCP는 /mcp
 
 | 값 | 내용 |
 |---|---|
-| `SIGNUP` | `closed`면 새로 가입할 수 없음. 기본은 `open` |
+| `SIGNUP` | `open`이면 누구나 가입할 수 있음. 기본은 `closed` |
 | `QUOTA_MB` | 처음 계정을 뺀 한 사람의 파일 한도. 기본은 1000 |
 | `GOOGLE_ID`, `GOOGLE_SECRET` | [Google Cloud](https://console.cloud.google.com/auth/clients)의 웹 애플리케이션 클라이언트 |
 | `KAKAO_ID`, `KAKAO_SECRET` | [Kakao Developers](https://developers.kakao.com/console/app)의 REST API 키와 클라이언트 시크릿. 카카오 로그인을 켜고 동의항목에서 닉네임을 고름 |

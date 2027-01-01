@@ -1,6 +1,6 @@
 import { chromium } from 'playwright-core'; import { spawn } from 'node:child_process'; import { mkdtempSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { join } from 'node:path'
 // 가입, 소셜 로그인, 계정 연결, 한 기기에서 계정이 바뀔 때를 실제 Chrome으로 확인한다
-const A = join(import.meta.dirname, '..'), P = 18104, U = `http://localhost:${P}`, env = { ...process.env, DATA_DIR: mkdtempSync(join(tmpdir(), 'gps-login-')), PORT: P, ORIGINS: U, NODE_NO_WARNINGS: '1', GOOGLE_ID: 'g', GOOGLE_SECRET: 'secret', KAKAO_ID: 'k', KAKAO_SECRET: 'secret', NAVER_ID: 'n', NAVER_SECRET: 'secret' }
+const A = join(import.meta.dirname, '..'), P = 18104, U = `http://localhost:${P}`, env = { ...process.env, DATA_DIR: mkdtempSync(join(tmpdir(), 'gps-login-')), PORT: P, ORIGINS: U, NODE_NO_WARNINGS: '1', SIGNUP: 'open', GOOGLE_ID: 'g', GOOGLE_SECRET: 'secret', KAKAO_ID: 'k', KAKAO_SECRET: 'secret', NAVER_ID: 'n', NAVER_SECRET: 'secret' }
 const s = spawn('node', ['--import', './test/fake-social.mjs', 'server/index.js'], { cwd: A, env, stdio: 'inherit' }); await new Promise((r) => setTimeout(r, 1200))
 const b = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : { channel: 'chrome' }); let bad = 0; const ok = (n, v) => { if (!v) bad++; console.log(v ? '통과' : '실패', n) }
 const shot = (p, n) => process.env.SHOTS && p.screenshot({ path: join(process.env.SHOTS, n + '.png') })

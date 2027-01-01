@@ -173,3 +173,5 @@ option{background:var(--ds-raised);color:var(--ds-ink)}
 path[d^='M6 12h.01']{stroke-width:2.9}.doc>.sheet:first-child{padding-top:var(--ds-space-5)}
 .ProseMirror-selectednode ::selection{background:transparent;color:inherit}.ProseMirror-selectednode::selection{background:transparent;color:inherit}
 @media(max-width:760px){.side kbd{display:none}}
+/* 이모지 아이콘은 글자 칸처럼 늘어나지 않는다 */
+.emo{flex:none!important}.find .opts .emo{display:inline-block;overflow:visible}

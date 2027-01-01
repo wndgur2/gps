@@ -58,7 +58,7 @@ const sameSet = (a, b) => a.size === b.size && [...a].every((x) => b.has(x))
 function walk(v, out) { if (Array.isArray(v)) v.forEach((w) => walk(w, out)); else if (v && typeof v === 'object') { if (v.type === 'mention' && v.props?.id) out.push(v.props.id); walk(v.content, out); walk(v.children, out); walk(v.rows, out); walk(v.cells, out) } return out }
 export function mentions(blocks) { let s = perDoc.get(blocks ??= NONE); if (!s) { s = new Set(); for (const b of blocks) { let m = perBlock.get(b); if (!m) perBlock.set(b, m = walk(b, [])); for (const i of m) s.add(i) } perDoc.set(blocks, s) } return s }
 
-// items: 순서, 유형, 속성, 연결이 바뀔 때만 새로 만든다. 제목과 글은 find(id)로 읽는다.
+// items: 순서, 유형, 속성, 연결이 바뀔 때만 새로 만든다. 제목과 글은 find(id)로 읽는다. GPS 데이터베이스는 들어 있지 않다.
 const shownItem = (x) => !x.deletedAt && !x.tpl && !x.sync && x.id !== 'gps'
 export const [items, graph, tree, groups, trashed] = createRoot(() => {
   const items = createMemo(() => { shape(); return [...map.values()].filter(shownItem).sort((a, b) => a.order - b.order) })

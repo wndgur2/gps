@@ -29,6 +29,7 @@ const [pops, setPops] = createSignal([]); let seq = 0
 export const closePops = (from = 0) => { const l = pops(); if (l.length <= from) return; const back = l[from].back; setPops(l.slice(0, from)); back?.isConnected && back.focus?.({ preventScroll: true }) }
 // at: 요소나 { left, top, bottom }. body는 close를 받아 내용을 그린다.
 export function pop(at, body, o = {}) { const el = at instanceof Element ? at : null, level = el ? pops().findIndex((p) => p.el?.contains(el)) + 1 : o.level ?? 0; if (el && pops()[level]?.at === el) return closePops(level); const r = el ? el.getBoundingClientRect() : at, me = { k: ++seq, at: el, box: { left: r.left, right: r.right ?? r.left, top: r.top, bottom: r.bottom }, body, back: o.back ?? document.activeElement, ...o }; setPops([...pops().slice(0, level), me]); return () => { const i = pops().indexOf(me); if (i >= 0) closePops(i) } }
+// 본문은 한 번만 그린다(untrack). 다시 그리면 입력칸이 초점을 잃는다.
 function Pop(p) {
   let el; const m = p.m, [pos, setPos] = createSignal({ opacity: 0, left: 0, top: 0 })
   const fit = () => { const r = m.box, w = el.offsetWidth, h = el.offsetHeight; if (m.side) return setPos({ left: Math.max(8, r.right + w + 8 > innerWidth ? r.left - w : r.right) + 'px', top: Math.max(8, Math.min(r.top - 8, innerHeight - h - 8)) + 'px' }); setPos({ left: Math.max(8, Math.min(r.left, innerWidth - w - 8)) + 'px', top: (r.bottom + h + 12 > innerHeight ? Math.max(8, r.top - h - 4 < 8 ? innerHeight - h - 8 : r.top - h - 4) : r.bottom + 4) + 'px' }) }

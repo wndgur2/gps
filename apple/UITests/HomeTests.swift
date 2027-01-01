@@ -17,8 +17,8 @@ final class HomeTests: XCTestCase {
         continueAfterFailure = false
         try? FileManager.default.createDirectory(atPath: "/tmp/gps-home", withIntermediateDirectories: true)
         app.launch()
-        let field = app.textFields.firstMatch
-        if field.waitForExistence(timeout: 10) { field.tap(); field.typeText("http://localhost:8099"); app.buttons["열기"].tap() }
+        let field = app.textFields.firstMatch // 처음 켰을 때만 주소를 묻는다
+        if app.buttons["열기"].waitForExistence(timeout: 10) { field.tap(); field.typeText("http://localhost:8099"); app.buttons["열기"].tap() }
         // 웹 화면은 로그인했다고 알리지 않는다. 쿠키가 바뀐 것만 보고 위젯에 넘어가야 한다.
         let button = app.webViews.buttons["로그인"]; XCTAssertTrue(button.waitForExistence(timeout: 30))
         for _ in 0..<5 where !app.webViews.staticTexts["로그인됨"].exists { sleep(2); button.tap(); _ = app.webViews.staticTexts["로그인됨"].waitForExistence(timeout: 4) } // 창이 닫히는 동안의 누르기는 먹지 않는다
@@ -28,8 +28,8 @@ final class HomeTests: XCTestCase {
     /// 첨부는 로그인해야 보인다. 브라우저로 보내지 않고 앱 안에서 연다.
     func testAttachmentOpensInApp() throws {
         login(); app.webViews.links["사진"].tap()
-        let title = app.navigationBars.matching(NSPredicate(format: "identifier CONTAINS 'run' OR label CONTAINS 'run'")).firstMatch
-        if !title.waitForExistence(timeout: 15) { shot("fail"); print("TREE 사진\n" + app.debugDescription); XCTFail("사진이 앱 안에서 열려야 한다") }
+        // 훑어보기(Quick Look)가 그림을 그리는 자리
+        if !app.otherElements["Image canvas"].waitForExistence(timeout: 15) { shot("fail"); print("TREE 사진\n" + app.debugDescription); XCTFail("사진이 앱 안에서 열려야 한다") }
     }
     func testCheckOnHomeScreen() throws {
         login()

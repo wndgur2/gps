@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ripple xmlns:android="http://schemas.android.com/apk/res/android" android:color="@color/ripple"><item><inset android:insetTop="5dp" android:insetBottom="5dp"><selector>
+<item android:state_activated="true"><shape><solid android:color="@color/accent"/><corners android:radius="20dp"/></shape></item>
+<item><shape><solid android:color="@color/surface2"/><corners android:radius="20dp"/></shape></item></selector></inset></item></ripple>

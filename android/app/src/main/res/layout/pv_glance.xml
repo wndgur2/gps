@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@android:id/background" style="@style/Root">
+  <ImageView android:id="@+id/g_tint" android:layout_width="match_parent" android:layout_height="match_parent" android:src="@drawable/white_rect" android:scaleType="fitXY" android:contentDescription="@null" android:visibility="gone"/>
+  <ImageView android:id="@+id/g_cover" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="centerCrop" android:src="@drawable/preview_cover" android:contentDescription="@null"/>
+  <ImageView android:id="@+id/g_scrim" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:src="@drawable/scrim" android:contentDescription="@null"/>
+  <LinearLayout android:id="@+id/g_open" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:gravity="bottom" android:paddingStart="18dp" android:paddingEnd="18dp" android:paddingTop="12dp" android:paddingBottom="16dp" android:background="@drawable/tap">
+    <TextView android:id="@+id/g_title" style="@style/T" android:textSize="14sp" android:textStyle="bold" android:textColor="#f2ffffff" android:text="10km 쉬지 않고 달리기"/>
+    <TextView android:id="@+id/g_why" android:lineSpacingMultiplier="0.92" style="@style/T" android:layout_marginTop="5dp" android:textSize="21sp" android:textStyle="bold" android:textColor="#ffffff" android:maxLines="3" android:text="기록은 상관없다. 힘들 때 멈추지 않는 사람이 되고 싶다."/>
+    <TextView android:id="@+id/g_memo" style="@style/T" android:layout_marginTop="8dp" android:textSize="14sp" android:textColor="#e6ffffff" android:maxLines="3" android:visibility="gone"/>
+    <LinearLayout android:id="@+id/g_next" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:gravity="center_vertical" android:visibility="gone"><ImageView android:id="@+id/g_mark" android:layout_width="20dp" android:layout_height="20dp" android:layout_marginStart="-5dp" android:layout_marginEnd="3dp" android:contentDescription="@null"/><TextView android:id="@+id/g_plan" style="@style/T" android:textSize="14sp" android:textColor="#ffffff"/></LinearLayout>
+  </LinearLayout>
+  <ImageView android:id="@+id/g_go" style="@style/Icon48" android:layout_gravity="top|end" android:layout_margin="4dp" android:contentDescription="@string/next" android:visibility="gone"/>
+</FrameLayout>

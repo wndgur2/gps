@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@android:id/background" style="@style/Root" android:orientation="vertical">
+  <LinearLayout android:id="@+id/h_row" android:layout_width="match_parent" android:layout_height="52dp" android:gravity="center_vertical" android:paddingStart="4dp" android:paddingEnd="4dp">
+    <ImageView android:id="@+id/h_back" style="@style/Icon48" android:src="@drawable/ic_prev" android:contentDescription="@string/back" android:visibility="gone"/>
+    <LinearLayout android:id="@+id/h_open" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:gravity="center_vertical" android:paddingStart="12dp" android:paddingEnd="8dp" android:background="@drawable/tap_round">
+      <ImageView android:id="@+id/h_icon" android:layout_width="26dp" android:layout_height="26dp" android:layout_marginEnd="10dp" android:contentDescription="@null" android:visibility="gone"/>
+      <TextView android:id="@+id/h_title" style="@style/T.Title"/>
+      <TextView android:id="@+id/h_sub" style="@style/T.Sub" android:layout_marginStart="8dp"/>
+    </LinearLayout>
+    <TextView android:id="@+id/h_undo" style="@style/T.Sub" android:layout_height="48dp" android:gravity="center" android:paddingStart="12dp" android:paddingEnd="12dp" android:textColor="@color/ink2" android:background="@drawable/tap_round" android:visibility="gone"/>
+    <ImageView android:id="@+id/h_btn" style="@style/Icon48" android:src="@drawable/ic_add" android:contentDescription="@string/add" android:visibility="gone"/>
+  </LinearLayout>
+  <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
+    <ListView android:id="@+id/list" android:layout_width="match_parent" android:layout_height="match_parent" android:divider="@null" android:dividerHeight="0dp" android:listSelector="@android:color/transparent" android:paddingBottom="10dp" android:clipToPadding="false" android:scrollbars="none"/>
+    <TextView android:id="@+id/empty" style="@style/T" android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center" android:padding="16dp" android:maxLines="3" android:textColor="@color/ink3" android:visibility="gone"/>
+  </FrameLayout>
+</LinearLayout>

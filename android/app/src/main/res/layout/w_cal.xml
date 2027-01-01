@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@android:id/background" style="@style/Root" android:orientation="vertical" android:paddingStart="8dp" android:paddingEnd="8dp" android:paddingTop="4dp" android:paddingBottom="8dp" android:clipChildren="false">
+  <LinearLayout android:layout_width="match_parent" android:layout_height="48dp" android:gravity="center_vertical">
+    <ImageView android:id="@+id/c_prev" style="@style/Icon48" android:src="@drawable/ic_prev" android:contentDescription="@string/prev"/>
+    <TextView android:id="@+id/c_title" style="@style/T.Title" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:gravity="center" android:background="@drawable/tap_round"/>
+    <ImageView android:id="@+id/c_next" style="@style/Icon48" android:src="@drawable/ic_next" android:contentDescription="@string/next"/>
+  </LinearLayout>
+  <LinearLayout android:id="@+id/c_names" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingBottom="2dp"/>
+  <LinearLayout android:id="@+id/c_grid" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="vertical" android:clipChildren="false"/>
+  <LinearLayout android:id="@+id/c_box" android:layout_width="match_parent" android:layout_height="0dp" android:orientation="vertical" android:visibility="gone">
+    <TextView android:id="@+id/c_day" style="@style/T.Label" android:paddingStart="8dp" android:paddingEnd="8dp" android:paddingTop="10dp" android:paddingBottom="2dp"/>
+    <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"><ListView android:id="@+id/list" android:layout_width="match_parent" android:layout_height="match_parent" android:divider="@null" android:dividerHeight="0dp" android:listSelector="@android:color/transparent" android:scrollbars="none"/>
+    <TextView android:id="@+id/empty" style="@style/T" android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center" android:textColor="@color/ink3" android:text="이 날은 비어 있어요"/></FrameLayout>
+  </LinearLayout>
+</LinearLayout>

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+<shortcut android:shortcutId="goal" android:enabled="true" android:icon="@drawable/ic_s_goal" android:shortcutShortLabel="@string/s_goal"><intent android:action="android.intent.action.VIEW" android:targetPackage="app.gps" android:targetClass="app.gps.MainActivity" android:data="gps://open/new/goal"/></shortcut>
+<shortcut android:shortcutId="plan" android:enabled="true" android:icon="@drawable/ic_s_plan" android:shortcutShortLabel="@string/s_plan"><intent android:action="android.intent.action.VIEW" android:targetPackage="app.gps" android:targetClass="app.gps.MainActivity" android:data="gps://open/new/plan"/></shortcut>
+<shortcut android:shortcutId="worry" android:enabled="true" android:icon="@drawable/ic_s_worry" android:shortcutShortLabel="@string/s_worry"><intent android:action="android.intent.action.VIEW" android:targetPackage="app.gps" android:targetClass="app.gps.MainActivity" android:data="gps://open/new/worry"/></shortcut>
+<shortcut android:shortcutId="search" android:enabled="true" android:icon="@drawable/ic_s_search" android:shortcutShortLabel="@string/s_search"><intent android:action="android.intent.action.VIEW" android:targetPackage="app.gps" android:targetClass="app.gps.MainActivity" android:data="gps://open/search"/></shortcut>
+<shortcut android:shortcutId="server" android:enabled="true" android:icon="@drawable/ic_s_server" android:shortcutShortLabel="@string/s_server"><intent android:action="android.intent.action.VIEW" android:targetPackage="app.gps" android:targetClass="app.gps.SetupActivity" android:data="gps://server"/></shortcut>
+</shortcuts>

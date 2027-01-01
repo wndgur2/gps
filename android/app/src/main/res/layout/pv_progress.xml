@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@android:id/background" style="@style/Root" android:orientation="vertical" android:gravity="center" android:padding="10dp">
+  <FrameLayout android:layout_width="74dp" android:layout_height="74dp"><ProgressBar android:id="@+id/r_bar" style="@android:style/Widget.ProgressBar.Horizontal" android:layout_width="74dp" android:layout_height="74dp" android:minHeight="74dp" android:maxHeight="74dp" android:indeterminateOnly="false" android:progressDrawable="@drawable/ring" android:max="7" android:progress="3"/><ImageView android:src="@drawable/mk_goal" android:layout_width="52dp" android:layout_height="52dp" android:layout_gravity="center" android:contentDescription="@null"/></FrameLayout>
+  <TextView android:id="@+id/p_title" style="@style/T" android:textSize="14sp" android:textStyle="bold" android:gravity="center" android:layout_marginTop="8dp" android:text="10km 쉬지 않고 달리기"/>
+  <TextView android:id="@+id/p_count" style="@style/T.Sub" android:layout_marginTop="2dp" android:text="7개 중 3개"/>
+</LinearLayout>

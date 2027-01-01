@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">GPS</string>
+    <string name="w_glance">목표 한눈에</string><string name="w_glance_d">사진과 첫 문장으로 목표의 처음 마음을 보여 줘요</string>
+    <string name="w_today">오늘</string><string name="w_today_d">오늘의 계획과 시스템을 보고 바로 체크해요</string>
+    <string name="w_next">다음 단계</string><string name="w_next_d">목표마다 지금 할 계획만 보여 줘요</string>
+    <string name="w_gps">GPS 구조</string><string name="w_gps_d">목표 하나의 Plan, System, 고민을 한 장에 담아요</string>
+    <string name="w_cal">달력</string><string name="w_cal_d">한 달을 보고 날짜를 눌러 그날 항목을 봐요</string>
+    <string name="w_week">이번 주</string><string name="w_week_d">일주일의 계획과 시스템을 이어서 봐요</string>
+    <string name="w_add">빠른 추가</string><string name="w_add_d">계획, 고민, 페이지를 바로 적어요</string>
+    <string name="w_recent">즐겨찾기와 최근</string><string name="w_recent_d">자주 여는 페이지를 모아 봐요</string>
+    <string name="w_page">페이지</string><string name="w_page_d">고른 페이지를 홈 화면에 펼쳐 두고 체크해요</string>
+    <string name="w_progress">진행</string><string name="w_progress_d">계획을 어디까지 했는지 조용히 보여 줘요</string>
+    <string name="w_worry">고민</string><string name="w_worry_d">적어 둔 고민을 하나씩 꺼내 봐요</string>
+    <string name="s_goal">새 목표</string><string name="s_plan">새 계획</string><string name="s_worry">고민 적기</string><string name="s_search">검색</string><string name="s_server">주소 바꾸기</string>
+    <string name="tile">빠른 메모</string>
+    <string name="next">다음</string><string name="prev">이전</string><string name="add">추가</string><string name="back">뒤로</string>
+    <string name="loading">불러오고 있어요</string><string name="sign_in">앱에서 로그인해 주세요</string>
+    <string name="hint_add">무엇이든 적어요</string>
+</resources>

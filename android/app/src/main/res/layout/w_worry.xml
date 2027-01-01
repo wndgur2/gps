@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@android:id/background" style="@style/Root">
+  <LinearLayout android:id="@+id/g_open" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:gravity="bottom" android:padding="16dp" android:background="@drawable/tap">
+    <TextView android:id="@+id/g_why" android:lineSpacingMultiplier="0.92" android:breakStrategy="balanced" style="@style/T" android:textSize="19sp" android:textStyle="bold" android:maxLines="4" android:text="무릎이 다시 아프면 어떡하지?"/>
+    <TextView android:id="@+id/g_title" style="@style/T.Sub" android:layout_marginTop="6dp" android:text="10km 쉬지 않고 달리기"/>
+  </LinearLayout>
+  <LinearLayout android:layout_width="match_parent" android:layout_height="48dp" android:layout_gravity="top" android:gravity="center_vertical" android:paddingStart="12dp" android:paddingEnd="4dp"><ImageView android:layout_width="20dp" android:layout_height="20dp" android:src="@drawable/mk_worry" android:contentDescription="@null"/><TextView android:id="@+id/g_memo" style="@style/T.Sub" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:layout_marginStart="4dp" android:text="고민"/><ImageView android:id="@+id/g_go" style="@style/Icon48" android:src="@drawable/ic_next" android:contentDescription="@string/next"/></LinearLayout>
+</FrameLayout>

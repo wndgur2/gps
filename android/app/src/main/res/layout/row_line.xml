@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/row" android:layout_width="match_parent" android:layout_height="wrap_content" android:background="@drawable/tap">
+  <FrameLayout android:id="@+id/l_check" android:layout_width="40dp" android:layout_height="48dp" android:background="@drawable/tap_round"><ImageView android:id="@+id/l_box" android:layout_width="22dp" android:layout_height="22dp" android:layout_gravity="center_vertical"/></FrameLayout>
+  <TextView android:id="@+id/l_mark" style="@style/T" android:minWidth="20dp" android:paddingTop="5dp" android:textColor="@color/ink2"/>
+  <ImageView android:id="@+id/l_bar" android:layout_width="3dp" android:layout_height="match_parent" android:layout_marginEnd="12dp" android:layout_marginTop="4dp" android:layout_marginBottom="4dp" android:src="@drawable/bar" android:scaleType="fitXY" android:contentDescription="@null"/>
+  <TextView android:id="@+id/l_text" style="@style/T" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:maxLines="12" android:paddingTop="5dp" android:paddingBottom="5dp"/>
+  <TextView android:id="@+id/l_bold" style="@style/T" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:textStyle="bold" android:maxLines="4" android:paddingTop="10dp" android:paddingBottom="4dp"/>
+  <TextView android:id="@+id/l_code" style="@style/T" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:typeface="monospace" android:textSize="13sp" android:maxLines="20" android:background="@drawable/code_bg" android:padding="10dp" android:layout_marginTop="4dp" android:layout_marginBottom="4dp"/>
+</LinearLayout>

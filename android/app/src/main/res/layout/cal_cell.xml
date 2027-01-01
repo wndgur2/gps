@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/cell" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:orientation="vertical" android:gravity="center" android:background="@drawable/tap_round" android:clipChildren="false">
+  <TextView android:id="@+id/c_name" style="@style/T.Sub" android:textSize="12sp" android:layout_marginBottom="2dp" android:visibility="gone"/>
+  <TextView android:id="@+id/c_num" style="@style/T" android:layout_width="26dp" android:layout_height="26dp" android:gravity="center" android:textSize="14sp" android:ellipsize="none"/>
+  <LinearLayout android:id="@+id/c_dots" android:layout_width="wrap_content" android:layout_height="6dp" android:layout_marginTop="2dp">
+    <ImageView android:id="@+id/d1" android:layout_width="6dp" android:layout_height="6dp" android:layout_marginStart="1dp" android:layout_marginEnd="1dp" android:src="@drawable/dot_plan" android:contentDescription="@null"/>
+    <ImageView android:id="@+id/d2" android:layout_width="6dp" android:layout_height="6dp" android:layout_marginStart="1dp" android:layout_marginEnd="1dp" android:src="@drawable/dot_system" android:contentDescription="@null"/>
+    <ImageView android:id="@+id/d3" android:layout_width="6dp" android:layout_height="6dp" android:layout_marginStart="1dp" android:layout_marginEnd="1dp" android:src="@drawable/dot_other" android:contentDescription="@null"/>
+  </LinearLayout>
+</LinearLayout>

@@ -1,0 +1,7 @@
+<resources>
+    <color name="bg">#171511</color><color name="surface">#1e1b16</color><color name="surface2">#28251f</color><color name="raised">#221f1a</color>
+    <color name="border">#35312a</color><color name="border_strong">#7a7365</color>
+    <color name="ink">#f1ece2</color><color name="ink2">#c2baab</color><color name="ink3">#a79f90</color>
+    <color name="accent">#9cc68f</color><color name="on_accent">#18230f</color><color name="accent_soft">#243020</color><color name="info">#a3c6de</color>
+    <color name="ripple">#26f1ece2</color>
+</resources>

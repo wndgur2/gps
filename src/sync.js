@@ -6,7 +6,9 @@ let had = false, state = 'local', user = null, rev = 0, pend = {}, sent = null, 
 export const getState = () => state
 export const onState = (f) => { subs.add(f); return () => subs.delete(f) }
 const to = (s) => { if (s !== state) { state = s; subs.forEach((f) => f()) } }
-const json = async (url, body) => { const r = await fetch('/api/' + url, body && { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }), ok = r.headers.get('content-type')?.includes('json'); const v = ok ? await r.json() : {}; if (!r.ok) throw Object.assign(new Error(v.error || '서버에 연결하지 못했어요'), { status: r.status }); return v }
+/** 이 탭에 담긴 내용의 주인. 다른 탭에서 계정이 바뀌었으면 서버가 거절한다 */
+export const mine = () => had ? { 'X-GPS-User': user ?? 'owner' } : {}
+const json = async (url, body) => { const r = await fetch('/api/' + url, { headers: mine(), ...body && { method: 'POST', headers: { ...mine(), 'Content-Type': 'application/json' }, body: JSON.stringify(body) } }), ok = r.headers.get('content-type')?.includes('json'); const v = ok ? await r.json() : {}; if (!r.ok) throw Object.assign(new Error(v.error || '서버에 연결하지 못했어요'), { status: r.status }); return v }
 const merge = (a, b) => { const o = { ...a }; for (const [id, p] of Object.entries(b ?? {})) o[id] = { f: [...new Set([...(o[id]?.f ?? []), ...p.f])], k: o[id]?.k || p.k ? [...new Set([...(o[id]?.k ?? []), ...(p.k ?? [])])] : undefined }; return o }
 
 // 저장소가 항목을 바꿀 때마다 부른다

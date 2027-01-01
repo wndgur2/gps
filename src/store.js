@@ -142,6 +142,6 @@ const big = (n) => n > 1048576 ? (n / 1048576).toFixed(1) + 'MB' : Math.max(1, M
 // 사진은 오프라인에서도 넣을 수 있고, 다른 파일은 서버에 바로 올린다
 export async function addFile(f) {
   if (/^image\/(jpeg|png|webp|heic|avif)/.test(f.type)) return { kind: 'image', url: await readImage(f), name: f.name }
-  if (f.size > 1e8) throw new Error('100MB보다 작은 파일만 올릴 수 있어요'); let r; try { r = await fetch('/api/upload?name=' + encodeURIComponent(f.name), { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: f }) } catch { throw new Error('파일을 올리려면 인터넷 연결이 필요해요') }
+  if (f.size > 1e8) throw new Error('100MB보다 작은 파일만 올릴 수 있어요'); let r; try { r = await fetch('/api/upload?name=' + encodeURIComponent(f.name), { method: 'POST', headers: { ...net.mine(), 'Content-Type': 'application/octet-stream' }, body: f }) } catch { throw new Error('파일을 올리려면 인터넷 연결이 필요해요') }
   if (!r.ok || !r.headers.get('content-type')?.includes('json')) throw new Error('파일을 올리지 못했어요'); const { url } = await r.json(); return { kind: f.type.startsWith('image/') ? 'image' : f.type.startsWith('video/') ? 'video' : f.type.startsWith('audio/') ? 'audio' : 'file', url, name: f.name, size: big(f.size) }
 }

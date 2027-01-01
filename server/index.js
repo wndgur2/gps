@@ -41,12 +41,13 @@ api.post('/login', small, async (q, r) => { const v = await checkPassword(q.body
 api.post('/join', small, async (q, r) => { const user = await join(q.body?.login, q.body?.password, q.ip); signIn(q, r, user); r.json({ ok: true, user }) })
 api.use((q, r, n) => { q.user = signedIn(q); q.user ? n() : r.status(401).json({ error: '로그인이 필요합니다' }) })
 api.post('/logout', (q, r) => { signOut(q, r); r.json({ ok: true }) })
+// 기기에 담긴 내용의 주인과 로그인한 사람이 다르면 섞지 않는다
+const OTHER = { error: '이 기기에는 다른 계정의 내용이 있습니다', other: true }
+api.use((q, r, n) => { const u = q.get('x-gps-user'); u && u !== q.user ? r.status(409).json(OTHER) : n() })
 api.get('/account', (q, r) => r.json(account(q.user)))
 api.post('/account', small, async (q, r) => { if (await change(q.user, q.body ?? {}, q.ip)) signIn(q, r, q.user); r.json(account(q.user)) })
 api.post('/account/unlink', small, (q, r) => { unlink(q.user, String(q.body?.provider)); r.json(account(q.user)) })
-// 기기에 담긴 내용의 주인과 로그인한 사람이 다르면 섞지 않는다
-const OTHER = { error: '이 기기에는 다른 계정의 내용이 있습니다', other: true }
-api.use((q, r, n) => { const u = q.get('x-gps-user'); u && u !== q.user ? r.status(409).json(OTHER) : enter(q.user, r, n) })
+api.use((q, r, n) => enter(q.user, r, n))
 // user를 보내지 않는 것은 계정이 생기기 전부터 쓰던 기기이므로 서버 주인의 것이다
 api.post('/sync', express.json({ limit: '60mb' }), (q, r) => { const { since: s, changes, user } = q.body ?? {}; if ((user ?? OWNER) !== q.user) return r.status(409).json(OTHER); if (!Number.isInteger(s) || !Array.isArray(changes)) return r.status(400).json({ error: '형식이 올바르지 않습니다' }); if (changes.length) try { save(changes, 'app') } catch (e) { return r.status(400).json({ error: e.message }) } r.json({ user: q.user, rev: getRev(), items: since(s > getRev() ? 0 : s) }) })
 api.get('/events', (q, r) => { r.set({ 'Content-Type': 'text/event-stream', 'X-Accel-Buffering': 'no' }); r.flushHeaders(); const f = (v) => r.write(`data: ${v}\n\n`), k = setInterval(() => signedIn(q) ? r.write(':\n\n') : r.end(), 25000); f(getRev()); const off = onRev(f); q.on('close', () => { clearInterval(k); off() }) })

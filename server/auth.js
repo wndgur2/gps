@@ -29,7 +29,7 @@ export async function checkPassword(login, p, ip) {
   fails.hit(ip) // 확인하는 동안 한꺼번에 보내도 세도록 먼저 적는다
   const name = tidyLogin(login).slice(0, 200); await slow(name)
   const u = byLogin(name), ok = typeof p === 'string' && p.length <= 500 && await opens(u?.pw ?? NOBODY, p)
-  if (!ok || !u?.pw) { misses.hit(name); return null }
+  if (!ok || !u?.pw || userOf(u.id)?.pw !== u.pw) { misses.hit(name); return null }
   fails.undo(ip); return u.id // 이번 한 번만 뺀다. 모두 지우면 자기 계정으로 로그인하며 남의 비밀번호를 계속 맞혀 볼 수 있다
 }
 export const canJoin = () => process.env.SIGNUP === 'open'
@@ -50,7 +50,7 @@ const attach = (user, who) => acc.prepare('insert into identities values(?,?,?,?
 /** 소셜 로그인을 마친다. 사용자 id나 { no: 이유 }를 준다. */
 export const enterWith = (who, ip) => tx(() => { const u = identity(who); if (u) return u; if (!canJoin()) return { no: 'closed' }; if (joins.full(ip)) return { no: 'wait' }; joins.hit(ip); const id = addUser({ name: who.name }); attach(id, who); return id })
 export const linkTo = (user, who) => tx(() => { const u = identity(who); if (u) return u === user ? null : { no: 'taken' }; if (acc.prepare('select 1 from identities where provider=? and user=?').get(who.provider, user)) return { no: 'one' }; attach(user, who); return null })
-export const unlink = (user, provider) => tx(() => { const u = userOf(user), n = acc.prepare('select count(*) n from identities where user=?').get(user).n; if (!u.pw && n < 2) refuse(400, '로그인할 방법이 하나는 있어야 합니다. 비밀번호를 먼저 정해 주세요.'); acc.prepare('delete from identities where user=? and provider=?').run(user, provider) })
+export const unlink = (user, provider) => tx(() => { const left = acc.prepare('select provider from identities where user=? and provider<>?').all(user, provider); if (!userOf(user).pw && !left.some((x) => providers().some((p) => p.id === x.provider))) refuse(400, '로그인할 방법이 하나는 있어야 합니다. 비밀번호를 먼저 정해 주세요.'); acc.prepare('delete from identities where user=? and provider=?').run(user, provider) })
 export function account(user) { const u = userOf(user), l = acc.prepare('select provider, label from identities where user=?').all(user); return { name: u.name, login: u.login, password: !!u.pw, social: [...new Set([...providers().map((p) => p.id), ...l.map((x) => x.provider)])].map((id) => ({ id, on: l.find((x) => x.provider === id)?.label ?? null, ready: providers().some((p) => p.id === id) })) } }
 /** 이메일이나 비밀번호를 바꾼다. 비밀번호가 바뀌면 다른 기기와 MCP 연결이 끊긴다. */
 export async function change(user, { login, password, current }, ip) {
@@ -59,7 +59,8 @@ export async function change(user, { login, password, current }, ip) {
   if (to !== u.login && !goodLogin(to)) refuse(400, '이메일 주소를 확인해 주세요')
   if (password ? !goodPassword(password) : !u.pw) refuse(400, '비밀번호는 10자 이상으로 정해 주세요')
   const pw = password ? await seal(password) : u.pw
-  tx(() => { const b = byLogin(to); if (b && b.id !== user) refuse(409, '이미 가입한 이메일입니다'); acc.prepare('update users set login=?, pw=? where id=?').run(to, pw, user); if (password) acc.prepare('delete from tokens where user=?').run(user) })
+  // 확인하는 사이 다른 요청이 비밀번호나 이메일을 바꿨으면 되돌리지 않고 멈춘다
+  tx(() => { const c = userOf(user), b = byLogin(to); if (c.pw !== u.pw || c.login !== u.login) refuse(409, '그사이 계정이 바뀌었습니다. 다시 해주세요.'); if (b && b.id !== user) refuse(409, '이미 가입한 이메일입니다'); acc.prepare('update users set login=?, pw=? where id=?').run(to, pw, user); if (password) acc.prepare('delete from tokens where user=?').run(user) })
   return !!password
 }
 

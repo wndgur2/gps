@@ -97,18 +97,22 @@ actor Sync {
     }
     private func send() async throws {
         let net = Net(store: store)
-        for q in store.ops() where q.sent == nil {
-            guard FileManager.default.fileExists(atPath: q.file.path) else { continue } // 기다리는 사이 더 새로운 것으로 바뀌었다
+        for next in store.ops() where next.sent == nil {
+            // 앱과 위젯은 다른 프로세스다. 옛 변경이 새 변경보다 늦게 닿지 않게, 다른 쪽이 보내는 중이면 끝나기를 기다린다.
+            let limit = Date().addingTimeInterval(10)
+            while store.isBusy() { if Date() > limit { throw Net.Failure.later }; try await Task.sleep(for: .milliseconds(100)) }
+            guard let q = store.claim(next) else { continue } // 기다리는 사이 다른 쪽이 보냈거나 더 새로운 것으로 바뀌었다
+            var done = false; defer { if !done { store.release(q) } }
             var r = try await net.call("/api/quick", body: JSONEncoder().encode(q.op))
             if (400..<500).contains(r.code), ![408, 429].contains(r.code), q.op.link != nil { // 연결할 목표가 사라졌으면 글만이라도 남긴다
                 var o = q.op; o.link = nil; r = try await net.call("/api/quick", body: JSONEncoder().encode(o))
             }
             switch r.code {
-            case 200..<300: store.markSent(q)
+            case 200..<300: done = true; store.markSent(q)
             case 408, 429, 300..<400, 500...: throw Net.Failure.later
             default: // 서버가 거절했다. 체크는 되돌리고, 새로 쓴 글은 잃지 않게 빠른 추가에 남긴다.
                 if q.op.op == .create { store.setDraft([store.draft, q.op.title, q.op.body].compactMap { $0 }.joined(separator: "\n")) }
-                store.drop(q)
+                done = true; store.drop(q)
             }
         }
     }
@@ -125,7 +129,8 @@ actor Sync {
         }
         store.dropSent(before: start)
         if let m = store.look(at: Date()).month { await month(m) }
-        if r.code == 200, let s = store.state() { await Covers(store: store).fetch(s.goals.compactMap(\.cover) + (s.favorites + s.recent).compactMap(\.cover)) }
+        // 지난번에 받지 못한 그림도 여기서 다시 받으므로, 내용이 그대로(304)여도 부른다
+        if let s = store.state() { await Covers(store: store).fetch(s.goals.compactMap(\.cover) + (s.favorites + s.recent).compactMap(\.cover)) }
     }
 
     /// 넘겨 본 달. 이번 달은 기본 데이터에 들어 있다.

@@ -94,7 +94,7 @@ struct CheckBox: View {
 struct CheckStyle: ToggleStyle {
     var size: CGFloat = 18
     func makeBody(configuration c: Configuration) -> some View {
-        Button { c.isOn.toggle() } label: { Label { c.label } icon: { CheckBox(on: c.isOn, size: size) }.labelStyle(.iconOnly).contentShape(Rectangle()) }.buttonStyle(.plain)
+        Label { c.label } icon: { CheckBox(on: c.isOn, size: size) }.labelStyle(.iconOnly).contentShape(Rectangle())
     }
 }
 

@@ -84,22 +84,43 @@ struct Store: Sendable {
     }
 
     // MARK: 보낼 변경
+    /// 파일 이름 끝이 상태다: json 보낼 것, busy 보내는 중, sent 보낸 것
     struct Queued { var file: URL; var op: Op; var sent: Date? }
     /// 적은 순서대로. 보낸 것은 새 데이터를 받을 때까지 겹쳐 그리려고 남겨 둔다.
     func ops() -> [Queued] {
         let files = (try? FileManager.default.contentsOfDirectory(at: url("queue"), includingPropertiesForKeys: [.contentModificationDateKey])) ?? []
-        return files.filter { ["json", "sent"].contains($0.pathExtension) }.sorted { $0.lastPathComponent < $1.lastPathComponent }.compactMap { f in
+        return files.filter { ["json", "busy", "sent"].contains($0.pathExtension) }.sorted { $0.lastPathComponent < $1.lastPathComponent }.compactMap { f in
             guard let d = try? Data(contentsOf: f), let op = try? JSONDecoder().decode(Op.self, from: d) else { return nil }
             return Queued(file: f, op: op, sent: f.pathExtension == "sent" ? (try? f.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast : nil)
         }
     }
     func enqueue(_ op: Op) {
-        for q in ops() where op.replaces(q.op) { try? FileManager.default.removeItem(at: q.file) }
-        save(String(format: "queue/%015.0f-%@.json", Date().timeIntervalSince1970 * 1000, String(UUID().uuidString.prefix(8))), op)
+        let old = ops(), last = old.last.flatMap { Int($0.file.lastPathComponent.prefix(15)) } ?? 0
+        for q in old where op.replaces(q.op) && q.file.pathExtension != "busy" { try? FileManager.default.removeItem(at: q.file) }
+        // 같은 밀리초에 적어도 순서가 지켜지게 마지막 것보다 늘 크게 한다. UUID는 앱과 위젯이 동시에 적을 때 이름이 겹치지 않게 한다.
+        save(String(format: "queue/%015ld-%@.json", max(Int(Date().timeIntervalSince1970 * 1000), last + 1), String(UUID().uuidString.prefix(8))), op)
+    }
+    /// 앱과 위젯 가운데 하나만 보내게 한다. 이름 바꾸기는 한쪽만 성공한다.
+    /// 파일 잠금은 쓰지 않는다. 잠근 채 앱이 멈추면 iOS가 앱을 끝낸다.
+    func claim(_ q: Queued) -> Queued? {
+        var r = q; r.file = q.file.deletingPathExtension().appendingPathExtension("busy")
+        try? FileManager.default.setAttributes([.modificationDate: Date()], ofItemAtPath: q.file.path)
+        return (try? FileManager.default.moveItem(at: q.file, to: r.file)) == nil ? nil : r
+    }
+    /// 보내지 못했으면 다음에 다시 보낸다.
+    func release(_ q: Queued) { try? FileManager.default.moveItem(at: q.file, to: q.file.deletingPathExtension().appendingPathExtension("json")) }
+    /// 다른 쪽이 보내는 중이면 true. 보내다 꺼진 것은 요청 제한 시간(20초)이 지나면 다시 보낼 것으로 되돌린다.
+    func isBusy() -> Bool {
+        var busy = false
+        for q in ops() where q.file.pathExtension == "busy" {
+            let at = (try? FileManager.default.attributesOfItem(atPath: q.file.path))?[.modificationDate] as? Date
+            if let at, at.timeIntervalSinceNow < -30 { release(q) } else if at != nil { busy = true }
+        }
+        return busy
     }
     func markSent(_ q: Queued) {
         let to = q.file.deletingPathExtension().appendingPathExtension("sent")
-        // 보내는 사이에 더 새로운 변경이 이 파일을 지웠으면 그대로 둔다
+        // 보내는 사이에 서버를 바꿔 지워졌으면 그대로 둔다
         guard (try? FileManager.default.moveItem(at: q.file, to: to)) != nil else { return }
         try? FileManager.default.setAttributes([.modificationDate: Date()], ofItemAtPath: to.path)
     }

@@ -38,6 +38,17 @@ final class LogicTests: XCTestCase {
         store.dropSent(before: start); XCTAssertEqual(store.ops().count, 2, "받기 시작한 뒤에 보낸 것은 남아야 한다")
         store.dropSent(before: Date().addingTimeInterval(1)); XCTAssertEqual(store.ops().map(\.op), [.status("q", "done")])
     }
+    func testQueueKeepsOrderWithinAMillisecond() {
+        let all = (0..<200).map { Op.status("p\($0)", "done") }
+        all.forEach(store.enqueue); XCTAssertEqual(store.ops().map(\.op), all)
+    }
+    func testOnlyOneSideSends() {
+        store.enqueue(.status("p", "done")); let q = store.ops()[0], mine = store.claim(q)!
+        XCTAssertNil(store.claim(q), "앱과 위젯이 함께 잡으면 안 된다"); XCTAssertTrue(store.isBusy())
+        store.enqueue(.status("p", "todo")); XCTAssertEqual(store.ops().map(\.op), [.status("p", "done"), .status("p", "todo")], "보내는 중인 것 위에 새 것이 겹친다")
+        try? FileManager.default.setAttributes([.modificationDate: Date().addingTimeInterval(-60)], ofItemAtPath: mine.file.path)
+        XCTAssertFalse(store.isBusy(), "보내다 꺼진 것은 놓아준다"); XCTAssertNotNil(store.claim(store.ops()[0]))
+    }
     func testSentCheckWaitsForItsPage() {
         store.enqueue(.check("pg1", "b2", true)); store.enqueue(.check("pg2", "x", true)); store.enqueue(.status("p", "done")); store.ops().forEach(store.markSent)
         let later = Date().addingTimeInterval(1)
@@ -88,6 +99,17 @@ final class LogicTests: XCTestCase {
         await sync.push(.check("pg1", "b2", true)); XCTAssertEqual(store.pendingChecks("pg1"), ["b2": true])
         await sync.refresh(); XCTAssertEqual(store.pendingChecks("pg1"), ["b2": true], "페이지를 다시 받기 전에는 체크가 남아 있다")
         await Sync(store: store).page("pg1"); XCTAssertEqual(store.pendingChecks("pg1"), [:]); XCTAssertEqual(store.page("pg1")?.lines?.first { $0.block == "b2" }?.checked, true)
+
+        // 그림 한 장을 놓쳤으면 내용이 그대로여도 다시 받는다
+        try FileManager.default.removeItem(at: Covers(store: store).file("/covers/run.jpg")); await sync.refresh(); XCTAssertNotNil(Covers(store: store).image("/covers/run.jpg", 100))
+
+        // 앱과 위젯이 같은 줄을 동시에 비워도 한 번씩만, 적은 순서대로 간다
+        func quicks() async throws -> Int { let (d, _) = try await URLSession.shared.data(from: URL(string: base + "/mock")!); return ((try JSONSerialization.jsonObject(with: d) as! [String: Any])["log"] as! [String]).filter { $0.contains("/api/quick") }.count }
+        try await tell(#"{"clear":true,"delay":300}"#); let other = Sync(store: store)
+        store.enqueue(.status("p6", "done")); async let a = sync.refresh(); try await Task.sleep(for: .milliseconds(100))
+        await other.push(.status("p6", "todo")); _ = await a
+        let sends = try await quicks(); XCTAssertEqual(sends, 2); await sync.refresh()
+        XCTAssertTrue(store.ops().isEmpty); XCTAssertEqual(store.state()?.goals[1].plans.first { $0.id == "p6" }?.done, false, "마지막에 누른 것이 남는다")
 
         // 답을 기다리는 사이 서버를 바꾸면 옛 답도, 옛 서버의 로그아웃도 새 서버에 남지 않는다
         for signedOut in [false, true] {

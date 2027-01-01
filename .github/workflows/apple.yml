@@ -17,7 +17,10 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - run: |
-          (node android/mock/server.js 8099 > /tmp/mock.log 2>&1 &) ; sleep 1; curl -fsS localhost:8099/mock > /dev/null
+          (node android/mock/server.js 8099 > /tmp/mock.log 2>&1 &) ; curl -fsS --retry 30 --retry-delay 1 --retry-connrefused localhost:8099/mock > /dev/null
+      - if: matrix.os == 'ios'
+        run: |
+          for i in $(seq 30); do U=$(xcrun simctl list devices available | grep -m1 'iPhone 17 (' | grep -oE '[0-9A-F-]{36}') && break; sleep 5; done; xcrun simctl bootstatus "$U" -b > /dev/null
       - name: 빌드와 검사
         working-directory: apple
         env: { TEST_RUNNER_GPS_MOCK: 'http://localhost:8099' }
@@ -27,17 +30,23 @@ jobs:
         uses: actions/upload-artifact@v5
         with: { name: 'widgets-${{ matrix.os }}', path: /tmp/gps-shots }
   home:
-    strategy:
-      fail-fast: false
-      matrix: { style: [button, plain] }
+    strategy: { fail-fast: false, matrix: { style: [plain, button] } }
     runs-on: macos-26
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
-      - name: 홈 화면에서 체크
+      - run: |
+          (node android/mock/server.js 8099 > /tmp/mock.log 2>&1 &) ; curl -fsS --retry 30 --retry-delay 1 --retry-connrefused localhost:8099/mock > /dev/null
+      - if: matrix.style == 'button'
         run: |
-          set +e; (node android/mock/server.js 8099 > /tmp/mock.log 2>&1 &) ; cd apple
-          if [ '${{ matrix.style }}' = plain ]; then sed -i '' 's/^ *Button { c.isOn.toggle() } label: .*/CheckBox(on: c.isOn, size: size).contentShape(Rectangle())/' Views/Parts.swift; fi; grep -A3 'func makeBody' Views/Parts.swift
-          xcodebuild test -project GPS.xcodeproj -scheme Home -destination 'platform=iOS Simulator,name=iPhone 17,OS=latest' -derivedDataPath build CODE_SIGN_IDENTITY=- 2>&1 > /tmp/build.log; grep -E "error:|Test Case|skipped|\*\* |없음" /tmp/build.log | sort -u; sed -n '/^TREE/,/Query chain/p' /tmp/build.log | cut -c1-220 | head -400
-          curl -s localhost:8099/mock | head -c 2500; echo
-          for f in /tmp/gps-home/*.png; do sips -Z 900 -s format jpeg -s formatOptions 50 $f --out ${f%.png}.jpg > /dev/null; echo "SHOT ${f%.png}.jpg"; base64 -b 2000 -i ${f%.png}.jpg; echo END; done
+          sed -i '' 's/^ *Label { c.label } icon: \(.*\)$/Button { c.isOn.toggle() } label: { Label { c.label } icon: \1 }.buttonStyle(.plain)/' apple/Views/Parts.swift; grep -A3 'func makeBody' apple/Views/Parts.swift
+      - name: 시뮬레이터 켜기
+        run: |
+          for i in $(seq 30); do U=$(xcrun simctl list devices available | grep -m1 'iPhone 17 (' | grep -oE '[0-9A-F-]{36}') && break; sleep 5; done; xcrun simctl bootstatus "$U" -b > /dev/null; echo "SIM=$U" >> "$GITHUB_ENV"
+      - name: 홈 화면에 위젯을 놓고 체크
+        working-directory: apple
+        run: |
+          set -o pipefail; xcodebuild test -project GPS.xcodeproj -scheme Home -destination "id=$SIM" -derivedDataPath build CODE_SIGN_IDENTITY=- 2>&1 | tee /tmp/build.log | grep -E "error:|Test Case|\*\* |^TREE|^ .*label: '" | cut -c1-220
+      - if: always()
+        uses: actions/upload-artifact@v5
+        with: { name: 'home-${{ matrix.style }}', path: /tmp/gps-home }

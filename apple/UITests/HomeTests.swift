@@ -10,7 +10,7 @@ final class HomeTests: XCTestCase {
     private func shot(_ name: String) { try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(filePath: "/tmp/gps-home/\(name).png")) }
     private func found(_ e: XCUIElement, _ what: String, _ t: TimeInterval = 20) throws -> XCUIElement {
         if e.waitForExistence(timeout: t) { return e }
-        shot("fail"); print("TREE \(what)\n" + home.debugDescription); throw XCTSkip("없음: \(what)")
+        shot("fail"); print("TREE \(what)\n" + home.debugDescription); XCTFail("없음: \(what)"); return e
     }
 
     func testCheckOnHomeScreen() throws {
@@ -34,11 +34,12 @@ final class HomeTests: XCTestCase {
         shot("6-next")
         try found(home.buttons.matching(NSPredicate(format: "label ENDSWITH 'Add Widget'")).firstMatch, "Add").tap(); sleep(2)
         XCUIDevice.shared.press(.home); sleep(8); shot("7-home")
-        print("TREE home\n" + home.debugDescription)
 
         XCTAssertTrue(try plans().contains("p2 doing"))
-        let box = home.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS '5km를 멈추지 않고 달리기' AND (elementType == %d OR elementType == %d)", XCUIElement.ElementType.switch.rawValue, XCUIElement.ElementType.button.rawValue)).firstMatch
-        try found(box, "checkbox").tap(); usleep(700_000); shot("8-tapped"); sleep(6); shot("9-after")
+        // 체크 칸은 스위치로 나온다. 읽어 주는 이름이 계획 제목이어야 한다.
+        try found(home.switches["5km를 멈추지 않고 달리기"], "체크 칸").tap(); usleep(700_000); shot("8-tapped")
+        for _ in 0..<15 where try !plans().contains("p2 done") { sleep(1) }
+        shot("9-after")
         XCTAssertTrue(try plans().contains("p2 done"), "위젯에서 누른 체크가 서버에 닿아야 한다")
     }
 }

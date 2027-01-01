@@ -1,5 +1,6 @@
 import AuthenticationServices
 import CryptoKit
+import QuickLook
 import SwiftUI
 import WebKit
 
@@ -11,6 +12,9 @@ import WebKit
     private var ready = false
     private var login: ASWebAuthenticationSession?
     private var files: [ObjectIdentifier: URL] = [:]
+    /// 내려받지 않고 바로 보여 줄 첨부
+    private var showing: Set<ObjectIdentifier> = []
+    private var shown: URL?
 
     init(model: AppModel) {
         self.model = model
@@ -131,7 +135,11 @@ extension WebHost: WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate, ASWeb
 
     // 새 창으로 여는 링크
     func webView(_: WKWebView, createWebViewWith _: WKWebViewConfiguration, for a: WKNavigationAction, windowFeatures _: WKWindowFeatures) -> WKWebView? {
-        if let u = a.request.url { external(u) }
+        guard let u = a.request.url else { return nil }
+        // 첨부는 로그인해야 보이는데 브라우저에는 로그인이 없다. 여기서 받아 보여 준다.
+        if Store.shared.sameOrigin(u), u.path().hasPrefix("/files/") || u.path().hasPrefix("/covers/") {
+            view.startDownload(using: a.request) { [weak self] d in d.delegate = self; self?.showing.insert(ObjectIdentifier(d)) }
+        } else { external(u) }
         return nil
     }
     func webView(_: WKWebView, runJavaScriptConfirmPanelWithMessage t: String, initiatedByFrame _: WKFrameInfo) async -> Bool {
@@ -158,13 +166,16 @@ extension WebHost: WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate, ASWeb
     // MARK: 내려받기. Mac은 다운로드 폴더에, 아이폰은 공유 창으로.
     func webView(_: WKWebView, navigationAction _: WKNavigationAction, didBecome d: WKDownload) { d.delegate = self }
     func webView(_: WKWebView, navigationResponse _: WKNavigationResponse, didBecome d: WKDownload) { d.delegate = self }
-    func download(_ d: WKDownload, decideDestinationUsing _: URLResponse, suggestedFilename name: String) async -> URL? {
+    func download(_ d: WKDownload, decideDestinationUsing r: URLResponse, suggestedFilename name: String) async -> URL? {
+        if let h = r as? HTTPURLResponse, h.statusCode >= 400 { showing.remove(ObjectIdentifier(d)); say("파일을 받지 못했어요. 다시 눌러 주세요"); return nil }
         let fm = FileManager.default, clean = name.replacingOccurrences(of: "/", with: " ")
+        // 그림과 PDF만 바로 보여 주고, 나머지는 내려받기와 같다
+        if !((r.mimeType ?? "").hasPrefix("image/") || r.mimeType == "application/pdf") { showing.remove(ObjectIdentifier(d)) }
+        var dir = fm.temporaryDirectory.appending(path: UUID().uuidString)
         #if os(macOS)
-        let dir = fm.urls(for: .downloadsDirectory, in: .userDomainMask)[0]
-        #else
-        let dir = fm.temporaryDirectory.appending(path: UUID().uuidString); try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
+        if !showing.contains(ObjectIdentifier(d)) { dir = fm.urls(for: .downloadsDirectory, in: .userDomainMask)[0] }
         #endif
+        try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
         var u = dir.appending(path: clean), n = 2
         while fm.fileExists(atPath: u.path) { let base = (clean as NSString).deletingPathExtension, ext = (clean as NSString).pathExtension; u = dir.appending(path: "\(base) \(n)" + (ext.isEmpty ? "" : "." + ext)); n += 1 }
         files[ObjectIdentifier(d)] = u
@@ -172,16 +183,26 @@ extension WebHost: WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate, ASWeb
     }
     func downloadDidFinish(_ d: WKDownload) {
         guard let u = files.removeValue(forKey: ObjectIdentifier(d)) else { return }
+        let show = showing.remove(ObjectIdentifier(d)) != nil
         #if os(macOS)
+        if show { NSWorkspace.shared.open(u); return }
         NSWorkspace.shared.activateFileViewerSelecting([u])
         #else
+        if show { shown = u; let q = QLPreviewController(); q.dataSource = self; top?.present(q, animated: true); return }
         let s = UIActivityViewController(activityItems: [u], applicationActivities: nil)
         s.popoverPresentationController?.sourceView = view; s.popoverPresentationController?.sourceRect = CGRect(x: view.bounds.midX, y: view.bounds.midY, width: 1, height: 1)
         top?.present(s, animated: true)
         #endif
     }
-    func download(_ d: WKDownload, didFailWithError _: Error, resumeData _: Data?) { files[ObjectIdentifier(d)] = nil; say("파일을 받지 못했어요. 다시 눌러 주세요") }
+    func download(_ d: WKDownload, didFailWithError _: Error, resumeData _: Data?) { showing.remove(ObjectIdentifier(d)); guard files.removeValue(forKey: ObjectIdentifier(d)) != nil else { return }; say("파일을 받지 못했어요. 다시 눌러 주세요") }
 }
+
+#if os(iOS)
+extension WebHost: QLPreviewControllerDataSource {
+    func numberOfPreviewItems(in _: QLPreviewController) -> Int { shown == nil ? 0 : 1 }
+    func previewController(_: QLPreviewController, previewItemAt _: Int) -> QLPreviewItem { shown! as NSURL }
+}
+#endif
 
 #if os(macOS)
 struct WebScreen: NSViewRepresentable {

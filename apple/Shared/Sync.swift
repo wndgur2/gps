@@ -97,11 +97,13 @@ actor Sync {
     }
     private func send() async throws {
         let net = Net(store: store)
-        for next in store.ops() where next.sent == nil {
+        while true {
             // 앱과 위젯은 다른 프로세스다. 옛 변경이 새 변경보다 늦게 닿지 않게, 다른 쪽이 보내는 중이면 끝나기를 기다린다.
             let limit = Date().addingTimeInterval(10)
             while store.isBusy() { if Date() > limit { throw Net.Failure.later }; try await Task.sleep(for: .milliseconds(100)) }
-            guard let q = store.claim(next) else { continue } // 기다리는 사이 다른 쪽이 보냈거나 더 새로운 것으로 바뀌었다
+            // 기다리는 사이 다른 쪽이 보냈거나, 보내다 만 옛 변경이 돌아왔을 수 있으므로 매번 맨 앞부터 다시 본다
+            guard let next = store.ops().first(where: { $0.sent == nil }) else { return }
+            guard let q = store.claim(next) else { if FileManager.default.fileExists(atPath: next.file.path) { throw Net.Failure.later }; continue }
             var done = false; defer { if !done { store.release(q) } }
             var r = try await net.call("/api/quick", body: JSONEncoder().encode(q.op))
             if (400..<500).contains(r.code), ![408, 429].contains(r.code), q.op.link != nil { // 연결할 목표가 사라졌으면 글만이라도 남긴다

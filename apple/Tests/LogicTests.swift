@@ -111,6 +111,12 @@ final class LogicTests: XCTestCase {
         let sends = try await quicks(); XCTAssertEqual(sends, 2); await sync.refresh()
         XCTAssertTrue(store.ops().isEmpty); XCTAssertEqual(store.state()?.goals[1].plans.first { $0.id == "p6" }?.done, false, "마지막에 누른 것이 남는다")
 
+        // 보내다 꺼진 옛 변경이 새 변경보다 늦게 가면 안 된다
+        store.enqueue(.status("p7", "done")); let dead = store.claim(store.ops()[0])!
+        try FileManager.default.setAttributes([.modificationDate: Date().addingTimeInterval(-60)], ofItemAtPath: dead.file.path)
+        await sync.push(.status("p7", "todo")); await sync.refresh()
+        XCTAssertTrue(store.ops().isEmpty); XCTAssertEqual(store.state()?.goals[1].plans.first { $0.id == "p7" }?.done, false)
+
         // 답을 기다리는 사이 서버를 바꾸면 옛 답도, 옛 서버의 로그아웃도 새 서버에 남지 않는다
         for signedOut in [false, true] {
             store.setServer(base); store.setCookie("mock"); try await tell(#"{"delay":1000,"signedOut":\#(signedOut)}"#)

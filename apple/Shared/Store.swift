@@ -75,6 +75,12 @@ struct Store: Sendable {
     var feed: Feed? { read("feed.json") }
     func page(_ id: String) -> PageFeed? { read(Store.pageFile(id)) }
     static func pageFile(_ id: String) -> String { "page-" + id.filter { $0.isLetter || $0.isNumber || $0 == "-" || $0 == "_" } + ".json" }
+    /// 서버의 내용이 바뀌었으니 받아 둔 페이지도 다음에 그릴 때 새로 받게 한다.
+    func agePages() {
+        for f in (try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil)) ?? [] where f.lastPathComponent.hasPrefix("page-") {
+            try? FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSince1970: 0)], ofItemAtPath: f.path)
+        }
+    }
     func month(_ key: String) -> Month? { read("month-\(key).json") }
 
     func state() -> GPSState? {

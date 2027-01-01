@@ -126,7 +126,7 @@ actor Sync {
         switch r.code {
         case 200:
             _ = try JSONDecoder().decode(Feed.self, from: r.body) // 모양이 다르면 저장하지 않는다
-            store.write("feed.json", r.body); store.save("meta.json", Store.Meta(on: on, etag: r.etag, at: start))
+            store.write("feed.json", r.body); store.save("meta.json", Store.Meta(on: on, etag: r.etag, at: start)); store.agePages()
         case 304: store.save("meta.json", Store.Meta(on: on, etag: meta?.etag, at: start))
         default: throw Net.Failure.later
         }

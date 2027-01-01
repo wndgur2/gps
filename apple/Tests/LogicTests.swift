@@ -110,6 +110,12 @@ final class LogicTests: XCTestCase {
         await sync.refresh(); XCTAssertEqual(store.pendingChecks("pg1"), ["b2": true], "페이지를 다시 받기 전에는 체크가 남아 있다")
         await Sync(store: store).page("pg1"); XCTAssertEqual(store.pendingChecks("pg1"), [:]); XCTAssertEqual(store.page("pg1")?.lines?.first { $0.block == "b2" }?.checked, true)
 
+        // 앱에서 고치면, 방금 받은 페이지라도 새로 받는다
+        func pages() async throws -> Int { let (d, _) = try await URLSession.shared.data(from: URL(string: base + "/mock")!); return ((try JSONSerialization.jsonObject(with: d) as! [String: Any])["log"] as! [String]).filter { $0.contains("/page/") }.count }
+        let app = Sync(store: store); try await tell(#"{"clear":true}"#)
+        await app.refresh(); await app.page("pg1", gap: 0); await app.page("pg1", gap: 120); var asked = try await pages(); XCTAssertEqual(asked, 1)
+        try await tell(#"{"bump":true}"#); await app.refresh(); await app.page("pg1", gap: 120); asked = try await pages(); XCTAssertEqual(asked, 2)
+
         // 그림 한 장을 놓쳤으면 내용이 그대로여도 다시 받는다
         try FileManager.default.removeItem(at: Covers(store: store).file("/covers/run.jpg")); await sync.refresh(); XCTAssertNotNil(Covers(store: store).image("/covers/run.jpg", 100))
 

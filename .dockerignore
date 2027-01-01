@@ -1,0 +1,9 @@
+node_modules
+dist
+data
+.claude
+.env
+server/.call.mjs
+.env*
+.git
+test

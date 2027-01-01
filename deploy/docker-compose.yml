@@ -1,0 +1,18 @@
+name: gps
+services:
+  app:
+    build: ./src
+    image: gps:latest
+    restart: unless-stopped
+    init: true
+    ports: ["127.0.0.1:8089:8089"]
+    environment:
+      ORIGINS: ${ORIGINS}
+    volumes: ["./data:/data"]
+    read_only: true
+    tmpfs: ["/tmp:size=64m,noexec,nosuid"]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    mem_limit: 512m
+    pids_limit: 128
+    logging: { driver: local, options: { max-size: 10m, max-file: "3" } }

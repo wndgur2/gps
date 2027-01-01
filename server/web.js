@@ -42,6 +42,7 @@ const un = (s) => s?.replace(/&(amp|lt|gt|quot|#39|#x27|nbsp);/gi, (_, k) => ({ 
 export async function unfurl(url) { const { url: at, html } = await fetchHtml(url), meta = (n) => { for (const m of html.matchAll(/<meta\b[^>]*>/gi)) if (new RegExp(`(?:property|name)=["']${n}["']`, 'i').test(m[0])) return un(/content=(["'])([\s\S]*?)\1/i.exec(m[0])?.[2]) }, img = meta('og:image'); let image = null; try { const i = img && new URL(img, at); if (i?.protocol === 'https:') image = i.href } catch { } return { title: meta('og:title') || un(/<title[^>]*>([\s\S]*?)<\/title>/i.exec(html)?.[1]) || new URL(at).hostname, desc: meta('og:description') || meta('description') || '', image } }
 
 // 공개 페이지와 양식. 링크를 아는 사람만 볼 수 있고 검색에는 나오지 않게 한다.
+// 이 CSP를 전체 주소에 걸면 앱 화면이 막힌다.
 export const pub = express.Router()
 pub.use(['/p', '/f'], (q, r, n) => { r.set({ 'X-Robots-Tag': 'noindex', 'Cache-Control': 'no-store', 'Content-Security-Policy': "default-src 'none'; img-src 'self' https: data:; media-src 'self' https:; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'" }); n() })
 const gone = (r) => r.status(404).send(pageHtml({ title: '찾을 수 없는 페이지예요', body: '<p>공개를 멈췄거나 주소가 바뀌었어요.</p>' }))

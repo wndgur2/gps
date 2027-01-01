@@ -2,45 +2,25 @@
 
 Goal, Plan, System을 담는 1인용 앱.
 
-- 의도와 결정: [docs/intent.md](docs/intent.md) (기능, 화면 변경 전에 읽기)
-- 구조, 명령, 배포: [README.md](README.md)
-- 안드로이드: [android/README.md](android/README.md)
+- 기능이나 화면을 바꾸기 전에 [docs/intent.md](docs/intent.md) 읽기
+- 실행과 배포: [README.md](README.md), [android/README.md](android/README.md)
 - 해 볼 만한 것: [docs/backlog.md](docs/backlog.md)
 
 ## 규칙
 
-- 성능은 `npm run speed`로 확인
-- 앱 기능을 더하면 `server/mcp.js`에도 추가
+- 앱 기능을 더하면 MCP에도 추가
+- 속성, 수식, 휴지통 규칙은 앱과 MCP가 함께 쓰는 `shared/`에만
+- 위젯 API 형식 유지. 이미 설치된 앱이 사용
 - 데이터 형식 변경 전 서버 DB 백업. 운영 데이터 삭제는 사용자 승인 필수
 - 공개 저장소: 서버 주소, 키, 개인 정보, 주소가 든 APK 금지
-- 화면 문구는 짧은 해요체, 색과 간격은 이끼 `--ds-*`
-
-## 구조
-
-- 모든 기록은 `items`. `type`: goal, plan, system, worry, page, db
-- 연결 = `links` + 글 속 `@언급`, 양방향
-- `GPS` DB(id `gps`)는 `items()`에 없음. `find('gps')` 사용
-- `deletedAt` = 휴지통, `purged` = 완전 삭제 표시
-- 동기화는 필드 단위. 보내지 않은 필드는 기기 값 우선
-- 새 필드는 `src/store.js`의 `LIGHT`(목록 재계산 안 함), `NET`(연결, 페이지 나무 재계산) 확인
-- 속성, 수식, 휴지통 규칙은 `shared/`에만
-- 편집기 블록은 평평하게 + `indent`, 저장할 때만 중첩
-- `/api/widget`, `/api/quick` 형식 유지(설치된 앱이 사용)
-
-## 주의
-
-- `Pop` 본문의 `untrack` 유지(없으면 입력칸 초점 잃음)
-- 공개 페이지 CSP는 `/p`, `/f`에만
-- 목록 안 `.emo`는 `flex:none`
-- 표를 고치면 폰 너비에서 가로 스크롤 확인
-- Enter 처리 시 `isComposing` 확인
+- 화면 문구는 짧은 해요체, 색과 간격은 이끼 토큰
 
 ## 순서
 
 1. 화면에서 재현
-2. 수정, `npm run check`, 화면 변경 시 `npm run check:ui`
-3. PC와 384px, 밝은 화면과 어두운 화면 확인
-4. 버그는 `test/`에 검사 추가
+2. 수정하고 검사 실행. 속도에 영향이 있으면 속도도 재기
+3. PC와 폰 너비, 밝은 화면과 어두운 화면 확인
+4. 버그는 검사에 추가
 5. 커밋, 푸시, 배포, 공개 주소 확인
-6. `android/` 변경 시에만 `gpsVersionCode` 올려 APK 빌드
+6. 안드로이드 코드를 바꿨으면 버전을 올려 APK 빌드
 7. 결정이 바뀌면 `docs/intent.md` 수정

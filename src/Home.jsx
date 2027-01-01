@@ -1,11 +1,11 @@
 import { createMemo, For, Show } from 'solid-js'
-import { items, find, peek, related, opening, text, name, remove, restore, isOn, day, shortDate, today, DAYS } from './store'
+import { ctx, ops, items, find, peek, related, opening, text, name, remove, restore, isOn, day, shortDate, today, DAYS } from './store'
 import { I, ic, IconBtn, Cover, Mark, say, use } from './ui'
 import { Tick } from './Page'
 
-// 예시 중 손대지 않은 것. 고친 예시나 내 항목과 이어진 목표는 딸린 것까지 남긴다.
+// 예시 중 손대지 않은 것. 고친 예시, 아래에 글을 넣은 예시, 내 항목과 이어진 목표는 딸린 것까지 남긴다.
 const untouched = () => {
-  const own = (i) => { const x = peek(i); return !x?.sample || x.updatedAt - x.createdAt > 1000 }, mine = new Set(items().filter((x) => x.type === 'goal' && (own(x.id) || related(x.id).some(own))).map((x) => x.id))
+  const own = (i) => { const x = peek(i); return !x?.sample || x.updatedAt - x.createdAt > 1000 || ops.family(i, ctx).length > 0 }, mine = new Set(items().filter((x) => x.type === 'goal' && (own(x.id) || related(x.id).some(own))).map((x) => x.id))
   return items().filter((x) => x.sample && !own(x.id) && !mine.has(x.id) && !related(x.id).some((i) => mine.has(i))).map((x) => x.id)
 }
 

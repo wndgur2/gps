@@ -74,6 +74,14 @@ final class LogicTests: XCTestCase {
     func testAgainstMockServer() async throws {
         guard let base = ProcessInfo.processInfo.environment["GPS_MOCK"] else { throw XCTSkip("가짜 서버 없음") }
         func tell(_ v: String) async throws { var r = URLRequest(url: URL(string: base + "/mock")!); r.httpMethod = "POST"; r.httpBody = Data(v.utf8); _ = try await URLSession.shared.data(for: r) }
+        // 막 켠 시뮬레이터는 첫 연결이 아예 멈추기도 한다. 잇달아 세 번 바로 답할 때까지 기다린 뒤 시작한다.
+        var quick = 0
+        for _ in 0..<40 where quick < 3 {
+            let at = Date(); var r = URLRequest(url: URL(string: base + "/mock")!); r.timeoutInterval = 8
+            let ok = (try? await URLSession(configuration: .ephemeral).data(for: r)) != nil
+            quick = ok && -at.timeIntervalSinceNow < 1 ? quick + 1 : 0
+        }
+        XCTAssertEqual(quick, 3, "가짜 서버가 답하지 않는다")
         Net.patience = 60; store.setServer(base); let sync = Sync(store: store)
         var ok = await sync.refresh(); XCTAssertFalse(ok, "쿠키가 없으면 로그인이 필요하다")
         store.setCookie("mock")

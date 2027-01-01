@@ -45,7 +45,7 @@ export function sweep() { const used = new Set(), add = (s) => { for (const m of
 const num = (v) => typeof v === 'number' && Number.isFinite(v)
 const obj = (v) => !!v && typeof v === 'object' && !Array.isArray(v), id0 = (v) => v === null || (typeof v === 'string' && /^[\w-]{1,64}$/.test(v))
 const OK = {
-  type: (v) => Object.hasOwn(KINDS, v), status: (v) => Object.hasOwn(STATUS, v), title: (v) => typeof v === 'string' && v.length <= 1000,
+  type: (v) => Object.hasOwn(KINDS, v), status: (v) => Object.hasOwn(STATUS, v), title: (v) => typeof v === 'string' && v.length <= 10000,
   date: (v) => v === null || (/^\d{4}-\d\d-\d\d$/.test(v) && !isNaN(Date.parse(v)) && new Date(v).toISOString().startsWith(v)), days: (v) => Array.isArray(v) && v.every((d) => Number.isInteger(d) && d >= 0 && d <= 6),
   links: (v) => Array.isArray(v) && v.every((d) => typeof d === 'string'), blocks: (v) => Array.isArray(v) && v.every((b) => b && typeof b === 'object' && typeof b.type === 'string'),
   cover: (v) => v === null || (typeof v === 'string' && /^(\/(covers|files)\/[\w.-]+$|https:\/\/|data:image\/)/.test(v)), accent: (v) => /^#[0-9a-f]{6}$/i.test(v),
@@ -54,6 +54,8 @@ const OK = {
   views: (v) => Array.isArray(v) && v.every((w) => obj(w) && typeof w.id === 'string' && Object.hasOwn(VKINDS, w.kind)), comments: (v) => Array.isArray(v) && v.every((c) => obj(c) && typeof c.id === 'string' && typeof c.text === 'string'), fav: (v) => v === null || num(v), pub: (v) => v === null || /^[\w-]{16,64}$/.test(v), font: (v) => v === null || v === 'serif' || v === 'mono', titleName: (v) => typeof v === 'string' && v.length <= 200, every: (v) => v === null || obj(v), after: (v) => Array.isArray(v) && v.every((d) => typeof d === 'string'),
   ...Object.fromEntries(['small', 'wide', 'locked', 'tpl', 'sync', 'purged'].map((k) => [k, (v) => v === null || typeof v === 'boolean'])),
 }
+// 없던 칸을 되돌리면 null이 온다. 이 칸들은 빈 값으로 읽는다.
+const EMPTY = { title: '', titleName: '', days: [], links: [], blocks: [], props: {}, schema: [], views: [], comments: [], after: [], sample: false }
 const QUIET = new Set(['order', 'updatedAt', 'createdAt', 'sample', 'fav', 'del', 'every', 'comments'])
 const same = (a, b) => a === b || JSON.stringify(a ?? null) === JSON.stringify(b ?? null)
 
@@ -63,9 +65,10 @@ function write(id, set, source, known) {
   if (old?.purged) return old
   // 완전히 지우면 내용과 이력을 모두 없애고, 다른 기기에 알릴 표시만 남긴다
   if (set.purged) { const x = { id, type: old?.type ?? 'page', title: '', blocks: [], links: [], days: [], order: 0, purged: true, deletedAt: old?.deletedAt ?? Date.now(), updatedAt: Date.now() }; db.prepare('delete from history where item=?').run(id); return keep(id, x) }
-  const next = old ? { ...old } : { id, type: 'plan', title: '', status: 'todo', date: null, days: [], links: [], blocks: [], cover: null, accent: '#3c6e8f', order: Date.now(), createdAt: Date.now(), updatedAt: Date.now() }, before = {}
+  const next = old ? { ...old } : id === 'gps' ? { ...GPS } : { id, type: 'plan', title: '', status: 'todo', date: null, days: [], links: [], blocks: [], cover: null, accent: '#3c6e8f', order: Date.now(), createdAt: Date.now(), updatedAt: Date.now() }, before = {}
   for (let [k, v] of Object.entries(set)) {
     if (!OK[k]) continue
+    if (v === null && k in EMPTY) v = EMPTY[k]
     if (!OK[k](v)) throw new Error(`'${k}' 값이 올바르지 않습니다`)
     if (['cover', 'blocks', 'props'].includes(k)) v = images(v)
     if (k === 'parent' && v && loops(id, v)) throw new Error('자기 안으로는 옮길 수 없습니다')
@@ -105,7 +108,7 @@ export function tend() {
 }
 export const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
 export function backup() {
-  const dir = join(DATA, 'backups'), f = join(dir, new Date().toISOString().slice(0, 10) + '.sqlite')
+  const dir = join(DATA, 'backups'), f = join(dir, today() + '.sqlite')
   if (!existsSync(f)) db.prepare('vacuum into ?').run(f)
   readdirSync(dir).filter((n) => n.endsWith('.sqlite')).sort().slice(0, -14).forEach((n) => unlinkSync(join(dir, n)))
 }

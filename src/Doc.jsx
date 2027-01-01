@@ -6,7 +6,7 @@ import { undo } from 'prosemirror-history'
 import { addRowAfter, addColumnAfter, deleteRow, deleteColumn, deleteTable, isInTable, toggleHeaderRow, toggleHeaderColumn } from 'prosemirror-tables'
 import { createEditor, patch, turn, insert, insertMany, newTable, newColumns, dress, range, tail, top, cut, copyBlocks, removeBlocks, move, indent } from './editor/view'
 import { N, M, schema, toBlocks, nodesOf, isToggle } from './editor/schema'
-import { addFile, find, name, KINDS, create, update, items, remove, restore, rawOf, peek, iso, text } from './store'
+import { addFile, find, name, josa, KINDS, create, update, items, remove, restore, rawOf, peek, iso, text } from './store'
 import { each, fresh } from '../shared/blocks.js'
 import { COLORS, VKINDS } from '../shared/data.js'
 import { Mark, I, ic, say, menu as openMenu, askText, pickIcon, pickPage, copyText, colorItems } from './ui'
@@ -104,7 +104,7 @@ export default function Doc(p) {
   // 고른 블록으로 하는 일
   const blocksIn = (r) => toBlocks(N.doc.create(null, view.state.doc.slice(r.from, r.to).content)), cutOut = (r, node) => { const tr = node ? view.state.tr.replaceWith(r.from, r.to, node) : cut(view.state.tr, r.from, r.to); view.dispatch(tr) }
   const comment = () => { const t = top(view.state); if (t) p.onComment?.({ block: t.node.attrs.id, quote: t.node.textContent.slice(0, 200) }) }
-  const moveTo = (at) => { const r = range(view.state), l = r && blocksIn(r); if (l) pickPage(at, (id) => { for (const i of inner(l)) if (peek(i)?.parent === p.x.id) update(i, { parent: id }); update(id, { blocks: [...peek(id).blocks ?? [], ...l] }); cutOut(r); say(`'${name(peek(id))}'로 옮겼어요`) }, { not: new Set([p.x.id, ...inner(l)]), only: (y) => y.type !== 'db' }) }
+  const moveTo = (at) => { const r = range(view.state), l = r && blocksIn(r); if (l) pickPage(at, (id) => { for (const i of inner(l)) if (peek(i)?.parent === p.x.id) update(i, { parent: id }); update(id, { blocks: [...peek(id).blocks ?? [], ...l] }); cutOut(r); say(`${josa(name(peek(id)), '으로', '로')} 옮겼어요`) }, { not: new Set([p.x.id, ...inner(l)]), only: (y) => y.type !== 'db' }) }
   const toPage = () => { const r = range(view.state), [b] = blocksIn(r), kids = b.children ?? [], c = create({ type: 'page', parent: home(), title: text(b), blocks: kids }); for (const i of inner(kids)) if (peek(i)?.parent === p.x.id) update(i, { parent: c.id }); cutOut(r, N.page.create({ id: b.id, indent: r.list[0].node.attrs.indent, extra: { id: c.id } })) }
   const toSync = () => { const r = range(view.state), blocks = blocksIn(r), c = create({ type: 'page', sync: true, blocks }); cutOut(r, N.synced.create({ extra: { id: c.id } })) }
   const blockMenu = (at) => {

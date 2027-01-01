@@ -38,8 +38,11 @@ final class HomeTests: XCTestCase {
         // 막 설치한 앱의 위젯은 조금 뒤에야 목록에 나온다. 없으면 목록을 닫았다가 다시 연다.
         let cell = home.collectionViews.cells.matching(NSPredicate(format: "label CONTAINS 'GPS'")).firstMatch
         for n in 0..<8 {
-            try found(home.buttons["Edit"], "Edit").tap(); sleep(1)
-            try found(home.buttons["Add Widget"], "Add Widget").tap(); sleep(2)
+            _ = try found(home.buttons["Edit"], "Edit"); let add = home.buttons["Add Widget"], field = home.searchFields.firstMatch
+            for _ in 0..<6 where !field.exists { // 화면이 움직이는 동안의 누르기는 먹지 않는다
+                if !add.exists { home.buttons["Edit"].tap() }
+                if add.waitForExistence(timeout: 5) { add.tap(); _ = field.waitForExistence(timeout: 8) }
+            }
             let search = try found(home.searchFields.firstMatch, "search"); search.tap(); search.typeText("GPS"); shot("3-search")
             if n == 7 || cell.waitForExistence(timeout: 8) { break }
             home.buttons["Close"].firstMatch.tap(); sleep(8)

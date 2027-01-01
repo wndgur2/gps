@@ -1,6 +1,6 @@
 import { createSignal, createMemo, onMount, For, Show } from 'solid-js'
 import { Dynamic } from 'solid-js/web'
-import { create, update, remove, find, peek, related, graph, tree, name, readImage, shortDate, dayText, TYPES, dbOf, propsOf, ops, copyOf } from './store'
+import { create, update, remove, find, peek, related, graph, tree, name, readImage, shortDate, dayText, lateBy, TYPES, dbOf, propsOf, ops, copyOf } from './store'
 import { each } from '../shared/blocks.js'
 import { toMd } from '../shared/md.js'
 import { I, ic, IconBtn, Cover, Mark, Icon, use, say, menu, pop, askText, pickIcon, copyText } from './ui'
@@ -11,7 +11,7 @@ import { drop, moveTo, url } from './Side'
 export const [Doc, setDoc] = createSignal(null)
 export const SECT = { plan: ['Plan', '어떤 단계로 갈지 적어보세요'], system: ['System', '반복할 것을 적어보세요'], worry: ['고민', '걸리는 것을 적어보세요'] }, PARTS = Object.keys(SECT)
 export const Tick = (p) => <button class="tick" role="checkbox" aria-checked={p.x.status === 'done'} aria-label={`${name(p.x)} 완료`} onClick={() => update(p.x.id, { status: p.x.status === 'done' ? 'todo' : 'done' })}><I d={ic.check} /></button>
-export const When = (p) => { const t = () => { const other = related(p.x.id, 'goal').filter((i) => i !== p.g); return [p.x.type === 'system' && dayText(p.x), p.x.date && shortDate(p.x.date), other.length && `${other.map((i) => name(find(i))).join(', ')}와 함께`].filter(Boolean).join(', ') }; return <Show when={t()}><small>{t()}</small></Show> }
+export const When = (p) => { const t = () => { const other = related(p.x.id, 'goal').filter((i) => i !== p.g); return [p.x.type === 'system' && dayText(p.x), p.x.date && shortDate(p.x.date) + (lateBy(p.x) ? `, ${lateBy(p.x)}일 지남` : ''), other.length && `${other.map((i) => name(find(i))).join(', ')}와 함께`].filter(Boolean).join(', ') }; return <Show when={t()}><small classList={{ late: !!lateBy(p.x) }}>{t()}</small></Show> }
 
 // 목표 문서 안에서 바로 쓰는 DB 줄. Enter로 다음 줄, 빈 줄에서 Backspace로 지운다.
 function Rows(p) {

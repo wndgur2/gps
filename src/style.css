@@ -175,3 +175,12 @@ path[d^='M6 12h.01']{stroke-width:2.9}.doc>.sheet:first-child{padding-top:var(--
 @media(max-width:760px){.side kbd{display:none}}
 /* 이모지 아이콘은 글자 칸처럼 늘어나지 않는다 */
 .emo{flex:none!important}.find .opts .emo{display:inline-block;overflow:visible}
+
+/* 오늘, 예시 안내, 빈 화면, 한눈에서 바로 적기 */
+.late{color:var(--ds-danger-ink)}.ex button{margin-left:var(--ds-space-2);min-height:var(--ds-control-h);font-weight:600;color:var(--ds-ink);text-decoration:underline;text-underline-offset:4px}
+.tdy{margin-top:var(--ds-space-6)}.tdy h2,.won h2{font-size:var(--ds-text-lg);font-weight:650}.tdy h2 small{margin-left:var(--ds-space-1)}.tdy ul{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,20rem),1fr));column-gap:var(--ds-space-8);margin-top:var(--ds-space-2)}.tdy li{display:flex;gap:var(--ds-space-3);border-top:1px solid var(--ds-border)}.tdy .sy{width:22px;margin-top:14px;flex:none;display:grid;place-items:start center}.tdy .late{font-style:normal;margin-right:var(--ds-space-2)}.tdy .done span{color:var(--ds-ink-2);text-decoration:line-through}
+.card small{margin-top:2px}.won{margin-top:var(--ds-space-12)}.won .cards{margin-top:var(--ds-space-4)}.won .photo{opacity:.75}
+.none1{margin-top:var(--ds-space-10);max-width:34rem}.none1 h2{font-size:var(--ds-text-xl)}.none1 p{margin-top:var(--ds-space-2);color:var(--ds-ink-2)}
+.cols .more{margin-left:calc(var(--ds-space-3)*-1)}.cols .ds-input{width:100%;margin-top:var(--ds-space-1)}
+@media(hover:none){.nd .hv{position:static;background:none}.board article:has(>.icon)>.ti{padding-right:2rem!important}}
+@media(max-width:760px){.gtop h1{width:auto;flex:1}.gtop .kinds{order:1;width:100%;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.kinds .btn{flex:none}.gzoom{top:8.5rem}}

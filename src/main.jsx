@@ -1,24 +1,33 @@
 import { createSignal, createMemo, createEffect, onCleanup, For, Show, Switch, Match, lazy } from 'solid-js'
 import { render } from 'solid-js/web'
 import './style.css'
-import { load, items, status, create, update, find, peek, related, opening, text, name, rawOf, restore, trashed, pathOf, ctx, isGps, TYPES } from './store'
+import { load, items, status, draft, unused, discard, create, update, find, peek, related, opening, text, name, rawOf, restore, trashed, pathOf, ctx, isGps, TYPES } from './store'
 import { I, ic, IconBtn, Cover, Mark, Seg, Toasts, Pops, Confirm, say, use, menu, copyText, closePops, setTheme } from './ui'
 import { login, logout, onState, getState } from './sync'
 import { reminders, VKINDS } from '../shared/data.js'
 import Page, { setDoc, SECT, PARTS, Tick, When, pageMenu, importInto } from './Page'
 import Side, { Trash } from './Side'
 import Find, { visited } from './Find'
+import Home from './Home'
 import { makeDb } from './Db'
 const Graph = lazy(() => import('./Graph'))
 
+// 한눈에 화면에서 바로 적기. Enter로 이어 적고, 빈 줄에서 Enter나 Esc로 닫는다.
+function Add(p) {
+  const [on, setOn] = createSignal(false); let btn
+  const put = (el) => { const title = el.value.trim(); el.value = ''; if (title) create({ type: p.k, title, links: [p.id], order: Math.max(Date.now(), ...related(p.id, p.k).map((i) => peek(i).order + 1)), status: p.k === 'system' ? 'doing' : 'todo' }); return title }
+  const shut = () => { setOn(false); setTimeout(() => btn?.focus()) }
+  const key = (e) => { if (e.isComposing) return; if (e.key === 'Enter') { e.preventDefault(); put(e.target) || shut() } else if (e.key === 'Escape') { e.stopPropagation(); e.target.value = ''; shut() } }
+  return <Show when={on()} fallback={<button ref={btn} class={p.n ? 'btn more' : 'empty'} onClick={() => setOn(true)}><Show when={p.n} fallback={SECT[p.k][1]}><I d={ic.plus} />{TYPES[p.k]} 추가</Show></button>}>
+    <input class="ds-input" enterkeyhint="done" aria-label={`새 ${TYPES[p.k]}`} placeholder={SECT[p.k][1]} ref={(el) => setTimeout(() => el.focus())} onKeyDown={key} onBlur={(e) => { put(e.target); setOn(false) }} /></Show>
+}
 function Glance(p) {
   const g = use(p.id), o = createMemo(() => opening(g().blocks)), of = (k) => related(p.id, k), next = createMemo(() => of('plan').find((i) => find(i)?.status !== 'done'))
-  const Empty = (e) => <button class="empty" onClick={() => p.edit(e.k)}>{SECT[e.k][1]}</button>
   const Item = (e) => <button class="t" onClick={() => p.go(e.x.id)}><span>{name(e.x)}</span><When x={e.x} g={p.id} /></button>
   return <div class="glance"><section class="hero"><Cover g={g()} class="photo" now /><div class="why"><h1>{name(g())}</h1>
     <button class="lead" onClick={() => p.edit(o()[0]?.id ?? true)}>{o()[0] ? text(o()[0]) : '왜 하고 싶은지 적어보세요'}</button><For each={o().slice(1)}>{(b) => <button class="memo" onClick={() => p.edit(b.id)}>{text(b)}</button>}</For></div></section>
-    <div class="cols"><section><h2>Plan</h2><ol class="plan"><For each={of('plan')} fallback={<Empty k="plan" />}>{(i) => { const x = use(i); return <li classList={{ done: x().status === 'done', next: i === next() }}><Tick x={x()} /><Item x={x()} /></li> }}</For></ol></section>
-      <For each={['system', 'worry']}>{(k) => <section><h2>{SECT[k][0]}</h2><ul class={k}><For each={of(k)} fallback={<Empty k={k} />}>{(i) => { const x = use(i); return <li classList={{ rest: x().status === 'done' || x().status === 'paused' }}><Item x={x()} /></li> }}</For></ul></section>}</For></div></div>
+    <div class="cols"><section><h2>Plan</h2><ol class="plan"><For each={of('plan')}>{(i) => { const x = use(i); return <li classList={{ done: x().status === 'done', next: i === next() }}><Tick x={x()} /><Item x={x()} /></li> }}</For></ol><Add id={p.id} k="plan" n={of('plan').length} /></section>
+      <For each={['system', 'worry']}>{(k) => <section><h2>{SECT[k][0]}</h2><ul class={k}><For each={of(k)}>{(i) => { const x = use(i); return <li classList={{ rest: x().status === 'done' || x().status === 'paused' }}><Item x={x()} /></li> }}</For></ul><Add id={p.id} k={k} n={of(k).length} /></section>}</For></div></div>
 }
 
 function Login(p) {
@@ -34,17 +43,17 @@ const parse = () => { const [a, b] = decodeURIComponent(location.hash.slice(1)).
 function App() {
   let main, bye, depth = 0
   const first = parse(), [id, setId] = createSignal(first.id), [mode, setMode] = createSignal(first.sub ? 'doc' : 'glance'), [focus, setFocus] = createSignal(first.sub), [near, setNear] = createSignal(null), [finding, setFinding] = createSignal(false), [drawer, setDrawer] = createSignal(false), [wide, setWide] = createSignal(localStorage.wide === '1'), [pane, setPane] = createSignal(null), [pane2, setPane2] = createSignal(null)
-  const x = () => find(id()), open = createMemo(() => x()?.id), isGoal = createMemo(() => x()?.type === 'goal'), goals = createMemo(() => items().filter((y) => y.type === 'goal').map((y) => y.id))
-  const fresh = (t, o) => create({ type: TYPES[t] ? t : t === 'db' ? 'db' : 'page', ...(TYPES[t] && { status: ['goal', 'system'].includes(t) ? 'doing' : 'todo' }), ...o }).id
+  const x = () => find(id()), open = createMemo(() => x()?.id), isGoal = createMemo(() => x()?.type === 'goal')
+  const fresh = (t, o) => (t === 'db' ? create : draft)({ type: TYPES[t] ? t : t === 'db' ? 'db' : 'page', ...(TYPES[t] && { status: ['goal', 'system'].includes(t) ? 'doing' : 'todo' }), ...o }).id
   const show = (i, o = {}) => {
-    closePops(); setDrawer(false); setNear(null); setPane(null)
+    const left = id(); closePops(); setDrawer(false); setNear(null); setPane(null)
     if (i === 'search') { setFinding(true); i = '' } else if (i === 'new') { i = fresh(o.sub ?? 'page'); o = { mode: 'doc' }; history.replaceState(history.state, '', '#' + i) }
-    setFocus(o.focus ?? (i === 'new' ? null : o.sub) ?? null); setMode(o.mode ?? (o.sub || o.focus ? 'doc' : 'glance')); setId(i); main?.scrollTo(0, 0); if (peek(i)) visited(i)
+    setFocus(o.focus ?? (i === 'new' ? null : o.sub) ?? null); setMode(o.mode ?? (o.sub || o.focus ? 'doc' : 'glance')); setId(i); if (left !== i && unused(left)) discard(left); main?.scrollTo(0, 0); if (peek(i)) visited(i)
   }
   const go = (i, o = {}) => {
     if (typeof o === 'string') o = { mode: o }; i ??= ''
     if (o.peek && o.peek !== 'full' && !narrow.matches && peek(i)) { closePops(); setPane2(null); visited(i); return setNear({ id: i, how: o.peek }) }
-    if (parse().id !== i || location.hash.includes('/')) history.pushState({ d: ++depth }, '', i ? '#' + i : location.pathname + location.search); show(i, o)
+    if (parse().id !== i || location.hash.includes('/')) { const u = i ? '#' + i : location.pathname + location.search; unused(id()) ? history.replaceState(history.state, '', u) : history.pushState({ d: ++depth }, '', u) } show(i, o)
   }
   const edit = (f) => { setFocus(f); setMode('doc'); if (!PARTS.includes(f)) main.scrollTo(0, 0) }, swap = (m) => { setFocus(null); setMode(m); main.scrollTo(0, 0) }
   const up = () => { const y = x(); return pathOf(id()).at(-1) ?? (y && isGps(y) && y.type !== 'goal' ? related(id(), 'goal')[0] ?? 'gps' : '') }, back = () => depth > 0 ? history.back() : go(up())
@@ -76,11 +85,10 @@ function App() {
       <Match when={id() === 'graph'}><Graph go={go} /></Match><Match when={id() === 'trash'}><Trash go={go} /></Match>
       <Match when={trashed().includes(id())}><div class="page"><h1 class="ds-h1">{name(rawOf(id()))}</h1><p class="note">휴지통에 있는 페이지예요.</p><p class="ask"><button class="ds-btn ds-btn--primary" onClick={() => restore([id()])}>되살리기</button><button class="ds-btn" onClick={() => go('trash')}>휴지통 보기</button></p></div></Match>
       <Match when={id()}><div class="page"><h1 class="ds-h1">페이지를 찾지 못했어요</h1><p class="note">지워졌거나 주소가 바뀌었어요.</p><p class="ask"><button class="ds-btn ds-btn--primary" onClick={() => go('')}>모든 목표 보기</button></p></div></Match>
-      <Match when={true}><div class="page home"><header><Show when={wide()}><IconBtn label="메뉴 펴기" d={ic.menu} onClick={foldSide} /></Show><h1 class="ds-h1">모든 목표</h1><button class="ds-btn ds-btn--primary" onClick={add}><I d={ic.plus} />새 목표</button></header><Show when={items().some((y) => y.sample)}><p class="note">지금 보이는 내용은 예시예요. 고치거나 지워도 괜찮아요.</p></Show>
-        <div class="cards"><For each={goals()}>{(i) => { const g = use(i), o = createMemo(() => opening(g().blocks)[0]), n = createMemo(() => related(i, 'plan').find((y) => find(y)?.status !== 'done')); return <button class="card" onClick={() => go(i)}><Cover g={g()} class="photo" now /><b>{name(g())}</b><Show when={o()}><span class="w">{text(o())}</span></Show><Show when={n()}><span class="n"><Mark x={find(n())} />{name(find(n()))}</span></Show></button> }}</For></div></div></Match></Switch></main>
+      <Match when={true}><Home go={go} add={add} wide={wide()} fold={foldSide} /></Match></Switch></main>
     <Show when={near() && find(near().id)}><Show when={near()} keyed>{(n) => <><Show when={n.how === 'center'}><div class="veil" onClick={() => setNear(null)} /></Show><aside class={'peek ' + n.how} aria-label={name(peek(n.id))}><header class="bar"><IconBtn label="닫기" d={ic.x} onClick={() => setNear(null)} /><IconBtn label="전체 화면으로 열기" d={ic.open} onClick={() => go(n.id, 'doc')} /><Bar id={n.id} go={go} pane={setPane2} /></header><Page id={n.id} go={go} show={pane2()} pane={setPane2} /></aside></>}</Show></Show>
     <nav class="tabs" aria-label="아래 메뉴"><For each={TABS}>{([k, t, d, f]) => <button aria-current={id() === k && !drawer() ? 'page' : undefined} aria-expanded={k === 'menu' ? drawer() : undefined} onClick={() => f ? f() : go(k)}><I d={d} />{t}</button>}</For></nav>
-    <Show when={finding()}><Find go={go} close={() => setFinding(false)} /></Show><Show when={status() === 'out'}><div class="again"><Login again /></div></Show>
+    <Show when={finding()}><Find go={go} goal={isGoal() ? id() : x() && isGps(x()) ? related(id(), 'goal')[0] : null} close={() => setFinding(false)} /></Show><Show when={status() === 'out'}><div class="again"><Login again /></div></Show>
     <dialog class="ds-dialog" ref={bye} closedby="any"><h2>로그아웃할까요?</h2><p>이 기기에서만 지워지고, 서버의 내용은 그대로 있어요.</p><div class="ds-dialog-actions"><button class="ds-btn" onClick={() => bye.close()}>닫기</button><button class="ds-btn ds-btn--primary" onClick={() => { bye.close(); logout().catch((e) => say(e.message)) }}>로그아웃</button></div></dialog><Pops /><Confirm /><Toasts /></div>
 }
 function Root(p) {

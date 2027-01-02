@@ -4,6 +4,8 @@
 body{margin:0;word-break:keep-all;overflow-wrap:anywhere;line-height:1.6}
 button:not([class*=ds-]){font:inherit;color:inherit;background:none;border:0;padding:0;text-align:start;cursor:pointer;touch-action:manipulation}
 h1,h2,p,ol,ul,dl,dd{margin:0;padding:0;list-style:none}img{display:block;object-fit:cover}
+/* 위 초기화가 이끼의 모달 제목 간격까지 지워서 다시 준다. 모달 상자 자체는 누르는 것이 아니라 포커스 테두리를 그리지 않는다. */
+.ds-dialog h2{margin-bottom:var(--ds-space-3)}dialog:focus-visible{outline:0}
 small{font-size:var(--ds-text-sm);color:var(--ds-ink-2);font-weight:450}
 .blank{background:color-mix(in srgb,var(--tone,var(--ds-accent)) 55%,var(--ds-inverse))}
 .note{color:var(--ds-ink-2);margin-top:var(--ds-space-2)}

@@ -31,6 +31,9 @@ export const HOME = { id: 'home', type: 'page', title: '홈', icon: null, cover:
 export const fixed = (id) => id === 'gps' ? GPS : id === 'home' ? HOME : undefined
 /** 데이터베이스 블록이 보여 줄 보기들. 블록이 따로 가진 것이 먼저다. */
 export const blockViews = (p, db) => p?.views?.length ? p.views : db?.views ?? []
+// 모아 보기 블록의 제목. 따로 정하지 않으면 첫 보기의 이름이다. 첫 보기를 옮기거나 지워도 제목은 남고, 하나뿐인 보기의 이름을 바꾸면 그 이름이 제목이 된다.
+export const blockTitle = (p) => p?.title || p?.views?.[0]?.name || ''
+export const withViews = (p, views) => { const a = p?.views?.[0], b = views[0]; return { views, ...(p?.bare && a && b && (a.id !== b.id ? { title: blockTitle(p) } : views.length < 2 && a.name !== b.name && { title: undefined })) } }
 export const isGps = (x) => !!x && Object.hasOwn(TYPES, x.type)
 export const nameOf = (x) => x?.title?.trim() || '제목 없음'
 export const titleProp = (db) => ({ id: 'title', name: db?.titleName || '이름', type: 'title' })

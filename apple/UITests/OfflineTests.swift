@@ -8,12 +8,10 @@ final class OfflineTests: XCTestCase {
         if e.waitForExistence(timeout: t) { return }
         add(XCTAttachment(screenshot: XCUIScreen.main.screenshot())); print("TREE \(what)\n" + app.debugDescription); XCTFail("없음: \(what)")
     }
-    /// 글자는 아이폰에서는 이름에, Mac에서는 값에 나온다. 값이 숫자인 요소도 있어서 값은 글자에서만 본다.
+    /// 글자는 아이폰에서는 이름에, Mac에서는 값에 나온다. 값은 숫자일 때도 있어서 같은지만 본다.
     private func seeGoal(_ what: String) {
-        let title = "끊겨도 보이는 목표", end = Date() + 40
-        let named = app.webViews.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", title)).firstMatch, text = app.webViews.staticTexts.matching(NSPredicate(format: "value CONTAINS %@", title)).firstMatch
-        while !named.exists, !text.exists, Date() < end { usleep(500_000) }
-        if !named.exists, !text.exists { print("TREE \(what)\n" + app.debugDescription); XCTFail("없음: \(what)") }
+        let title = "끊겨도 보이는 목표"
+        need(app.webViews.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@ OR value == %@", title, title)).firstMatch, what, 40)
     }
 
     func testOpensWithoutServer() throws {

@@ -1,4 +1,4 @@
-// 안드로이드, 아이폰, Mac 앱 검사용 가짜 서버. 데이터는 메모리에만 있다.  node mock/server.js [포트]
+// 안드로이드, 아이폰 앱 검사용 가짜 서버. 데이터는 메모리에만 있다.  node mock/server.js [포트]
 // 검사용 스위치: POST /mock {"down":true} 연결 끊기, {"reject":true} 변경 거절, {"delay":ms}, {"signedOut":true}, {"remind":분}, GET /mock 기록 보기
 import { createServer } from 'node:http'
 import { createHash } from 'node:crypto'

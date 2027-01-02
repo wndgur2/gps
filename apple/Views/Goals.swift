@@ -15,11 +15,7 @@ struct GlanceView: View {
     var body: some View {
         let all = entry.pick == nil ? entry.state.active : [entry.state.goal(entry.pick)].compactMap { $0 }
         if let g = all.isEmpty ? nil : all[(Plan.slotNumber(entry.date) + entry.turnGlance) % all.count] {
-            #if os(iOS)
             if family == .accessoryRectangular { lock(g) } else { card(g, turn: all.count > 1) }
-            #else
-            card(g, turn: all.count > 1)
-            #endif
         } else { Card(entry: entry, url: Route.open("new/goal").url) { Note(entry.pick == nil ? noGoal : lostGoal) } }
     }
     private func card(_ g: Goal, turn: Bool) -> some View {
@@ -50,14 +46,12 @@ struct GlanceView: View {
             } else { Rectangle().fill(.paper).overlay((Color(css: g.accent) ?? Color(hex: 0x386f3b)).opacity(scheme == .dark ? 0.24 : 0.13)) }
         }
     }
-    #if os(iOS)
     private func lock(_ g: Goal) -> some View {
         LockBox(entry: entry, url: Route.open(g.id).url) {
             Text(g.title).font(.caption2.weight(.semibold)).lineLimit(1).opacity(0.8)
             Text(g.why.first ?? g.next.first?.title ?? "").font(.footnote.weight(.semibold)).lineLimit(3).minimumScaleFactor(0.85).widgetAccentable()
         }
     }
-    #endif
 }
 
 // MARK: 다음 단계
@@ -68,7 +62,6 @@ struct NextView: View {
     var body: some View {
         let s = entry.state, one = s.goal(entry.pick), lost = entry.pick != nil && one == nil
         let list: [(Item, String?)] = one.map { g in g.next.map { ($0, Day.short(key: $0.date)) } } ?? s.active.compactMap { g in g.next.first.map { ($0, g.title) } }
-        #if os(iOS)
         if family == .accessoryRectangular {
             LockBox(entry: entry, url: list.first.map { Route.item($0.0) }) {
                 Text(one?.title ?? "다음 단계").font(.caption2.weight(.semibold)).lineLimit(1).opacity(0.8)
@@ -78,9 +71,6 @@ struct NextView: View {
             }
         } else if family == .accessoryInline { Text(list.first.map { "다음: \($0.0.title)" } ?? "남은 계획이 없어요").widgetURL(list.first.map { Route.item($0.0) }) }
         else { card(list, one, lost) }
-        #else
-        card(list, one, lost)
-        #endif
     }
     private func card(_ list: [(Item, String?)], _ one: Goal?, _ lost: Bool) -> some View {
         Card(entry: entry, url: Route.open(one?.id ?? "").url) {
@@ -172,14 +162,10 @@ struct ProgressCard: View {
     @Environment(\.family) private var family
     var body: some View {
         let some = entry.state.active.filter { !$0.plans.isEmpty }, g = entry.pick == nil ? some.first ?? entry.state.active.first : entry.state.goal(entry.pick)
-        #if os(iOS)
         if family == .accessoryCircular {
             Gauge(value: Double(g?.doneCount ?? 0), in: 0...Double(max(1, g?.plans.count ?? 1))) { Image(systemName: "target") } currentValueLabel: { Text("\(g?.doneCount ?? 0)/\(g?.plans.count ?? 0)") }
                 .gaugeStyle(.accessoryCircular).widgetAccentable().accessibilityLabel(g.map { "\($0.title), \($0.plans.count)개 중 \($0.doneCount)개" } ?? "진행").widgetURL(Route.open(g?.id ?? "").url).containerBackground(.clear, for: .widget)
         } else { card(g, some) }
-        #else
-        card(g, some)
-        #endif
     }
     @ViewBuilder private func card(_ g: Goal?, _ some: [Goal]) -> some View {
         if entry.pick == nil, family != .systemSmall, !some.isEmpty {

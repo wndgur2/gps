@@ -8,13 +8,9 @@ struct AddView: View {
     @Environment(\.family) private var family
     static let icons: [AddKind: String] = [.plan: "checkmark.circle", .worry: "circle.dashed", .page: "doc.text", .goal: "target", .system: "arrow.trianglehead.2.clockwise"]
     var body: some View {
-        #if os(iOS)
         if family == .accessoryCircular {
             ZStack { AccessoryWidgetBackground(); Image(systemName: "plus").font(.title2.weight(.semibold)) }.widgetURL(Route.add(type: "plan", today: false).url).accessibilityLabel("GPS에 적기").containerBackground(.clear, for: .widget)
         } else { card }
-        #else
-        card
-        #endif
     }
     private var card: some View {
         Card(entry: entry, url: Route.add(type: "plan", today: false).url) {
@@ -106,7 +102,6 @@ struct PageView: View {
     }
 }
 
-#if os(iOS)
 /// 잠금 화면의 네모난 칸
 struct LockBox<Content: View>: View {
     var entry: Entry
@@ -117,4 +112,3 @@ struct LockBox<Content: View>: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading).widgetURL(url).containerBackground(.clear, for: .widget)
     }
 }
-#endif

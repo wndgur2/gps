@@ -38,10 +38,9 @@ if (!userOf(OWNER) && existsSync(old)) {
 /** 공개 링크는 주인만 비운다. 링크를 아는 남이 같은 값을 적어 자기 글을 걸지 못하게 한다. */
 export const dropUser = (id) => tx(() => { acc.prepare("update pubs set user='' where user=?").run(id); for (const t of ['tokens', 'identities']) acc.prepare(`delete from ${t} where user=?`).run(id); acc.prepare('delete from users where id=?').run(id) })
 
-// 공개 링크가 누구의 것인지. 먼저 쓴 사람의 것이고, 남이 같은 값을 적어도 바뀌지 않는다.
+// 공개 링크가 누구의 것인지. 먼저 쓴 사람의 것이고, 남이 같은 값을 적어도 바뀌지 않는다. 공개를 거둬도 남겨 둔다. 지우면 옛 링크를 아는 남이 그 주소에 자기 글을 걸 수 있다.
 export const pubUser = (t) => acc.prepare('select user from pubs where token=?').get(t)?.user
 export const pubOn = (t, user) => acc.prepare('insert or ignore into pubs values(?,?)').run(t, user)
-export const pubOff = (t, user) => acc.prepare('delete from pubs where token=? and user=?').run(t, user)
 
 // 하루에 한 번, 14일치
 export function keepDaily(db, dir) { const d = new Date(), f = join(dir, `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}.sqlite`); if (!existsSync(f)) db.prepare('vacuum into ?').run(f); readdirSync(dir).filter((n) => n.endsWith('.sqlite')).sort().slice(0, -14).forEach((n) => unlinkSync(join(dir, n))) }

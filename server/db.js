@@ -6,7 +6,7 @@ import { AsyncLocalStorage } from 'node:async_hooks'
 import { EventEmitter } from 'node:events'
 import { TYPES, KINDS, STATUS, GPS, isGps, PTYPES, VKINDS } from '../shared/data.js'
 import { addRow, due } from '../shared/ops.js'
-import { DATA, OWNER, userOf, users, pubOn, pubOff, keepDaily } from './accounts.js'
+import { DATA, OWNER, userOf, users, pubOn, keepDaily } from './accounts.js'
 export { TYPES, KINDS, STATUS }
 
 // 사람마다 데이터 파일이 따로 있다. 지금 누구의 것을 다루는지는 as()나 enter()가 정하고, 정하지 않으면 오류를 낸다.
@@ -120,7 +120,7 @@ const keep = (id, x) => { S().db.prepare('insert into items values(?,?,?) on con
 const loops = (id, up) => { for (let n = 0; up && n < 100; n++) { if (up === id) return true; up = S().items.get(up)?.parent } return false }
 // 공개한 페이지와 양식의 주소
 const pubsOf = (x) => [x?.pub, ...(x?.views ?? []).map((v) => v.pub)].filter((t) => typeof t === 'string' && /^[\w-]{16,64}$/.test(t))
-function links(old, x) { if (old?.pub === x?.pub && old?.views === x?.views) return; const a = new Set(pubsOf(old)), b = new Set(pubsOf(x)); for (const t of b) if (!a.has(t)) pubOn(t, me()); for (const t of a) if (!b.has(t)) pubOff(t, me()) }
+function links(old, x) { if (old?.pub === x?.pub && old?.views === x?.views) return; const a = new Set(pubsOf(old)); for (const t of pubsOf(x)) if (!a.has(t)) pubOn(t, me()) }
 export function save(changes, source) {
   const s = S(), r0 = s.rev, undo = new Map()
   try { const out = tx(() => changes.map(({ id, set, known }) => { if (typeof id !== 'string' || !/^[\w-]{1,64}$/.test(id) || !set || typeof set !== 'object') throw new Error('항목 형식이 올바르지 않습니다'); if (!undo.has(id)) undo.set(id, S().items.get(id)); return write(id, set, source, Array.isArray(known) ? known : null) })); for (const [id, x] of undo) links(x, s.items.get(id)); if (s.rev !== r0) s.events.emit('rev', s.rev); return out }

@@ -2,6 +2,8 @@
 // 계정마다 하나이고, 목록에 나오지 않는 항목(id theme, sync)의 accent에 담아 다른 항목처럼 동기화하고 이력을 남긴다.
 export const BASE = '#386f3b'
 export const THEMES = { [BASE]: '초록', '#1f7370': '청록', '#2f66a8': '파랑', '#4f56a6': '남색', '#7a4a9a': '보라', '#b0446f': '분홍', '#b3402b': '빨강', '#b85c1e': '주황', '#8f6b10': '노랑', '#5a5449': '먹색' }
+/** 새 항목이 저절로 받는 색. 사람이 고른 색이 아니라서 테마 색을 따라간다. */
+export const PLAIN = [BASE, '#3c6e8f']
 /** '#ABC', 'aabbcc' 같은 표기를 '#aabbcc'로. 색이 아니면 null */
 export const hexOf = (s) => { const m = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(String(s).trim()); return m && '#' + (m[1].length === 3 ? m[1].replace(/./g, '$&$&') : m[1]).toLowerCase() }
 export const themeSet = (hex) => ({ id: 'theme', set: { type: 'page', sync: true, accent: hex ?? BASE } })

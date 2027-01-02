@@ -63,7 +63,7 @@ object Reminders {
         if (!allowed(c)) return
         val nm = c.getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel(CHANNEL, "알림", NotificationManager.IMPORTANCE_HIGH).apply { description = "날짜에 걸어 둔 알림" })
-        nm.notify(id, 1, Notification.Builder(c, CHANNEL).setSmallIcon(R.drawable.ic_stat).setColor(c.getColor(R.color.accent)).setContentTitle(title)
+        nm.notify(id, 1, Notification.Builder(c, CHANNEL).setSmallIcon(R.drawable.ic_stat).setColor(Store.tint?.accent?.get(if (c.resources.configuration.isNightModeActiveCompat()) 1 else 0) ?: c.getColor(R.color.accent)).setContentTitle(title)
             .setCategory(Notification.CATEGORY_REMINDER).setAutoCancel(true).setContentIntent(Links.open(c, id)).build())
     }
 }

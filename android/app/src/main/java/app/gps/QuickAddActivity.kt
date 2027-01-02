@@ -3,6 +3,7 @@ package app.gps
 import android.app.Activity
 import android.app.PendingIntent
 import android.content.Intent
+import android.content.res.ColorStateList
 import android.os.Build
 import android.os.Bundle
 import android.service.quicksettings.TileService
@@ -37,7 +38,7 @@ class QuickAddActivity : Activity() {
         findViewById<View>(R.id.link).setOnClickListener(::pickGoal)
         findViewById<View>(R.id.save).setOnClickListener { save() }
         findViewById<View>(R.id.root).setOnClickListener { finish() }
-        show(); text.requestFocus()
+        Store.tint?.let(::paint); show(); text.requestFocus()
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE or WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         text.postDelayed({ getSystemService(InputMethodManager::class.java).showSoftInput(text, 0) }, 80)
     }
@@ -45,6 +46,12 @@ class QuickAddActivity : Activity() {
     override fun onPause() { super.onPause(); if (Store.server != null) Store.prefs.edit().putString("draft", text.text.toString().takeIf { !saved && it.isNotBlank() }).apply() }
     override fun onSaveInstanceState(b: Bundle) { super.onSaveInstanceState(b); b.putString("type", type); b.putBoolean("today", today); b.putString("goal", goal) }
 
+    /** 단추와 고른 칩에 테마 색을 입힌다. */
+    private fun paint(t: Tint) {
+        val n = if (resources.configuration.isNightModeActiveCompat()) 1 else 0; val on = arrayOf(intArrayOf(android.R.attr.state_activated), intArrayOf())
+        findViewById<TextView>(R.id.save).apply { backgroundTintList = ColorStateList.valueOf(t.accent[n]); setTextColor(t.on[n]) }
+        (types.values + R.id.today).forEach { findViewById<TextView>(it).apply { backgroundTintList = ColorStateList(on, intArrayOf(t.accent[n], getColor(R.color.surface2))); setTextColor(ColorStateList(on, intArrayOf(t.on[n], getColor(R.color.ink)))) } }
+    }
     private fun show() {
         types.forEach { (t, v) -> findViewById<View>(v).apply { isActivated = t == type; isSelected = t == type } }
         findViewById<TextView>(R.id.link).apply { visibility = if (type == "page" || type == "goal") View.INVISIBLE else View.VISIBLE; text = Store.state()?.goal(goal)?.title ?: "목표 고르기" }

@@ -1,5 +1,5 @@
 // 안드로이드, 아이폰 앱 검사용 가짜 서버. 데이터는 메모리에만 있다.  node mock/server.js [포트]
-// 검사용 스위치: POST /mock {"down":true} 연결 끊기, {"reject":true} 변경 거절, {"delay":ms}, {"signedOut":true}, {"remind":분}, GET /mock 기록 보기
+// 검사용 스위치: POST /mock {"down":true} 연결 끊기, {"reject":true} 변경 거절, {"delay":ms}, {"signedOut":true}, {"remind":분}, {"theme":{"accent":[밝게, 어둡게],"on":[밝게, 어둡게]}} 테마 색, GET /mock 기록 보기
 import { createServer } from 'node:http'
 import { createHash } from 'node:crypto'
 import { readFileSync, existsSync } from 'node:fs'
@@ -27,7 +27,7 @@ function widget(day) {
   const [y, m] = day.split('-').map(Number), days = {}, list = [...all().values()].filter((x) => x.type !== 'page')
   for (let d = new Date(y, m - 1, -6); d <= new Date(y, m, 14); d.setDate(d.getDate() + 1)) { const k = iso(d), v = list.filter((x) => on(x, k)).map(({ id, type, title, status }) => ({ id, type, title, status })); if (v.length) days[k] = v }
   const brief = ({ id, title, icon = null, type, cover = null }) => ({ id, title, icon, type, cover })
-  return { rev, goals: goals.map(({ type, ...g }) => g), today: list.filter((x) => on(x, day)).map((x) => ({ id: x.id, type: x.type, title: x.title, status: x.status, date: x.date ?? null, goals: linked(x) })), days,
+  return { rev, ...(sw.theme && { theme: sw.theme }), goals: goals.map(({ type, ...g }) => g), today: list.filter((x) => on(x, day)).map((x) => ({ id: x.id, type: x.type, title: x.title, status: x.status, date: x.date ?? null, goals: linked(x) })), days,
     favorites: [pages[0], goals[0], pages[1]].map(brief), recent: [goals[1], ...pages.slice(0, 7), goals[0].plans[1]].map(brief).slice(0, 12), pages: pages.map(({ id, title, icon }) => ({ id, title, icon })), reminders }
 }
 const html = `<!doctype html><html lang=ko><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"><style>:root{color-scheme:light dark}body{font:17px system-ui;margin:0;padding:16px;background:#fcfaf6;color:#1f1c17}@media(prefers-color-scheme:dark){body{background:#171511;color:#f1ece2}}button,a,input{font:inherit;padding:10px;margin:4px 0;display:inline-block}footer{position:fixed;bottom:0;left:0;right:0;padding:12px;background:#386f3b;color:#fff}</style>

@@ -1,5 +1,6 @@
 package app.gps
 
+import android.graphics.Color
 import org.json.JSONObject
 import java.time.LocalDate
 
@@ -22,9 +23,17 @@ class Goal(
 
 class Reminder(val id: String, val title: String, val at: String)
 
+/** 계정의 테마 색. [밝은 화면, 어두운 화면] */
+class Tint(val accent: IntArray, val on: IntArray) {
+    companion object {
+        fun of(j: JSONObject?): Tint? = try { j?.let { Tint(pair(it, "accent"), pair(it, "on")) } } catch (_: Exception) { null }
+        private fun pair(j: JSONObject, k: String) = j.getJSONArray(k).let { intArrayOf(Color.parseColor(it.getString(0)), Color.parseColor(it.getString(1))) }
+    }
+}
+
 class State(
     val today: String, val goals: List<Goal>, val todayItems: List<Item>, val days: Map<String, List<Item>>,
-    val favorites: List<Item>, val recent: List<Item>, val pages: List<Item>, val reminders: List<Reminder>,
+    val favorites: List<Item>, val recent: List<Item>, val pages: List<Item>, val reminders: List<Reminder>, val tint: Tint? = null,
 ) {
     fun goal(id: String?) = goals.firstOrNull { it.id == id }
     /** 돌아가며 보여 줄 목표. 진행 중인 것을 먼저 고르고, 없으면 끝나지 않은 것, 그것도 없으면 전부. */
@@ -63,7 +72,7 @@ class State(
                 days[today].orEmpty().map { Item(it.id, it.type, it.title, it.status, it.date, links[it.id].orEmpty().ifEmpty { it.goals }) }
             }
             val reminders = b.optJSONArray("reminders")?.objects().orEmpty().map { Reminder(it.optString("id"), title(it), it.optString("at")) }
-            return State(today, goals, todays, days, items(b, "favorites"), items(b, "recent"), items(b, "pages"), reminders)
+            return State(today, goals, todays, days, items(b, "favorites"), items(b, "recent"), items(b, "pages"), reminders, Tint.of(b.optJSONObject("theme")))
         }
         fun day(s: String): LocalDate = LocalDate.parse(s)
     }

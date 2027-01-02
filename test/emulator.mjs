@@ -52,6 +52,16 @@ await part('위젯', async () => {
   await tap((e) => e.desc === '신발 사기, 완료' || (e.desc.includes('신발 사기') && e.desc.includes('완료'))); ok('오늘 위젯에서 체크하면 서버에 들어간다', await until(() => get('ep').status === 'done'), get('ep').status); shot('오늘 체크')
   show('Add:380x70'); await W(2500); await tap((e) => e.id.endsWith('/a_plan')); await find((e) => e.id.endsWith('/text')); sh('input text memo123'); await W(500); shot('빠른 추가'); await tap((e) => e.id.endsWith('/save')); ok('빠른 추가가 서버에 들어간다', await until(() => named('memo123')))
 })
+await part('테마 색', async () => {
+  // 화면에서 그 색에 가까운 점을 센다. screencap은 머리 16바이트 뒤로 RGBA를 준다
+  const dots = (...hex) => { const b = execFileSync('adb', ['exec-out', 'screencap'], { maxBuffer: 1 << 28 }), c = hex.map((h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16))), n = hex.map(() => 0); for (let i = 16; i + 3 < b.length; i += 4) for (let k = 0; k < c.length; k++) if (Math.abs(b[i] - c[k][0]) < 5 && Math.abs(b[i + 1] - c[k][1]) < 5 && Math.abs(b[i + 2] - c[k][2]) < 5) n[k]++; return n }
+  const { tones } = await import('file://' + encodeURI(A + '/shared/theme.js')), [day, night] = tones('#7a4a9a').accent, old = ['#386f3b', '#9cc68f']
+  const sets = [['목록', 'Today:185x220,Gps:380x220,Progress:185x200,Add:380x70'], ['달력', 'Cal:380x300,Week:380x130,Progress:380x200']], set = async (c) => { sh('am start -n app.gps/.MainActivity'); await W(1500); await p.evaluate((c) => fetch('/api/sync', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ since: 0, changes: [{ id: 'theme', set: { type: 'page', sync: true, accent: c } }] }) }), c); await W(1000) }
+  const look = async (mode, accent, gone) => { sh(`cmd uimode night ${mode}`); await W(2000); for (const [n, s] of sets) { show(s); let d; const good = await until(() => { d = dots(accent, gone); return d[0] > 300 && d[1] < 30 }, 8); ok(`${n} 위젯의 강조가 ${accent} 하나다`, good, d); shot(`테마-${n}-${accent.slice(1)}`) } }
+  await look('no', old[0], day); await set('#7a4a9a'); await look('no', day, old[0]); await look('yes', night, old[1])
+  show('Add:380x70'); await W(2500); await tap((e) => e.id.endsWith('/a_plan')); await find((e) => e.id.endsWith('/text')); await W(800); ok('빠른 추가 창도 같은 색이다', dots(night, old[1])[0] > 300, dots(night, old[1])); shot('테마-빠른추가'); sh('input keyevent KEYCODE_BACK'); sh('input keyevent KEYCODE_BACK')
+  await set('#386f3b'); await look('no', old[0], day)
+})
 await part('페이지 위젯', async () => {
   show('Page:380x300'); await W(2500); sh(`am start -n app.gps.host/.HostActivity --es config ${widgetId('Page')}`); await tap((e) => e.text.startsWith('장보기')); await W(3000)
   const box = (t) => ui().find((e) => e.desc.startsWith(t + ', 완료'))?.desc

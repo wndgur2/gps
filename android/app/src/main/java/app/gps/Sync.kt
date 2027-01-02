@@ -98,7 +98,7 @@ object Sync {
             304 -> {}
             else -> throw IOException("http ${r.code}")
         }
-        Store.signedOut = false; Store.dropSent()
+        Store.signedOut = false; Store.dropSent(Widgets.pinnedPages(c))
         Widgets.updateAll(c)
         extras(c, fresh = r.code == 200)
         Reminders.sync(c)
@@ -109,9 +109,9 @@ object Sync {
     private fun extras(c: Context, fresh: Boolean) {
         val pages = Widgets.pinnedPages(c); val months = Widgets.viewedMonths(c); val rev = Store.rev; var changed = false
         for (id in pages) {
-            if (!fresh && Store.page(id) != null) continue
+            if (!fresh && Store.page(id) != null && !Store.hasSentChecks(id)) continue
             val r = try { Net.call("/api/widget/page/" + Uri.encode(id)) } catch (e: Net.SignedOut) { throw e } catch (e: Net.OtherUser) { throw e } catch (_: IOException) { continue }
-            if (r.code == 200) { Store.savePage(id, r.text); changed = true } else if (r.code == 404) { Store.savePage(id, """{"gone":true}"""); changed = true }
+            if (r.code == 200) { Store.savePage(id, r.text); Store.dropSentChecks(id); changed = true } else if (r.code == 404) { Store.savePage(id, """{"gone":true}"""); Store.dropSentChecks(id); changed = true }
         }
         for (m in months) if (m != YearMonth.now().toString() && Store.month(m)?.optLong("rev") != rev) {
             val r = try { Net.call("/api/widget?on=$m-01") } catch (e: Net.SignedOut) { throw e } catch (e: Net.OtherUser) { throw e } catch (_: IOException) { continue }

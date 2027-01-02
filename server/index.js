@@ -38,7 +38,7 @@ app.use(pub)
 
 // 앱 API. 쿠키 로그인만 받고, 다른 사이트에서 보낸 요청은 거절한다.
 const api = express.Router()
-api.use((req, res, next) => { res.set('Cache-Control', 'no-store'); const o = req.headers.origin; if (req.method !== 'GET' && o && new URL(o).host !== req.headers.host) return res.status(403).json({ error: '다른 사이트의 요청입니다' }); next() })
+api.use((req, res, next) => { res.set('Cache-Control', 'no-store'); const o = req.headers.origin; if (req.method !== 'GET' && o && (!URL.canParse(o) || new URL(o).host !== req.headers.host)) return res.status(403).json({ error: '다른 사이트의 요청입니다' }); next() })
 const small = express.json({ limit: '4kb' })
 api.get('/me', (q, r) => { const user = signedIn(q); r.json({ gps: true, ready: true, ok: !!user, user: user ?? null, social: providers(), join: canJoin(), mail: canMail() }) })
 api.post('/login', small, async (q, r) => { const v = await checkPassword(q.body?.login, q.body?.password, q.ip); if (v && v !== 'wait') { signIn(q, r, v); return r.json({ ok: true, user: v }) } r.status(v ? 429 : 401).json({ error: v ? '너무 많이 시도했습니다. 15분 뒤에 다시 해주세요.' : '이메일이나 비밀번호가 맞지 않습니다.' }) })

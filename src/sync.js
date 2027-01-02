@@ -27,10 +27,17 @@ export async function sync() {
   busy = true; clearTimeout(timer); sent = pend; pend = {}
   try {
     const changes = Object.entries(sent).map(([id, p]) => { const x = hooks.raw(id); return x && { id, set: Object.fromEntries(p.f.map((k) => [k, x[k] ?? null])), known: p.k } }).filter(Boolean)
-    const r = await json('sync', { since: rev, changes, user })
+    let r, bad = []
+    try { r = await json('sync', { since: rev, changes, user }) } catch (e) {
+      // 서버가 받지 않는 값이 하나 섞여 있어도 나머지는 올라가게 한 항목씩 보낸다
+      if (e.status !== 400 || changes.length < 2) throw e
+      for (const c of changes) if (state !== 'local') try { r = await json('sync', { since: rev, changes: [c], user }) } catch (x) { if (x.status !== 400) throw x; bad.push(c.id) }
+      if (!r) throw e
+    }
     if (state === 'local') return // 기다리는 사이 기기의 내용을 비웠다
+    if (bad.length) pend = merge(Object.fromEntries(bad.map((i) => [i, sent[i]])), pend)
     sent = null; await hooks.apply(r.items); rev = r.rev; await set('rev', rev, kv); if (user !== r.user) await set('user', user = r.user, kv); await keep(); wait = 1000
-    to(Object.keys(pend).length ? 'busy' : 'ok')
+    to(bad.length ? 'error' : Object.keys(pend).length ? 'busy' : 'ok')
   } catch (e) {
     pend = merge(sent, pend); sent = null
     if (e.status === 401 || e.status === 409) { es?.close(); to(e.status === 401 ? 'out' : 'other') }

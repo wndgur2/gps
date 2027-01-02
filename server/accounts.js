@@ -44,5 +44,5 @@ export const pubOn = (t, user) => acc.prepare('insert or ignore into pubs values
 export const pubOff = (t, user) => acc.prepare('delete from pubs where token=? and user=?').run(t, user)
 
 // 하루에 한 번, 14일치
-export function keepDaily(db, dir) { const f = join(dir, new Date().toISOString().slice(0, 10) + '.sqlite'); if (!existsSync(f)) db.prepare('vacuum into ?').run(f); readdirSync(dir).filter((n) => n.endsWith('.sqlite')).sort().slice(0, -14).forEach((n) => unlinkSync(join(dir, n))) }
+export function keepDaily(db, dir) { const d = new Date(), f = join(dir, `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}.sqlite`); if (!existsSync(f)) db.prepare('vacuum into ?').run(f); readdirSync(dir).filter((n) => n.endsWith('.sqlite')).sort().slice(0, -14).forEach((n) => unlinkSync(join(dir, n))) }
 export const backupAccounts = () => keepDaily(acc, join(DATA, 'backups', 'accounts'))

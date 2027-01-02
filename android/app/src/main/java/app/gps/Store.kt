@@ -110,8 +110,11 @@ object Store {
     @Synchronized fun opChanged(op: JSONObject) { op.remove("_flying"); saveOps() }
     /** 서버가 거절한 변경. 체크는 되돌리고, 새로 쓴 글은 잃지 않게 남겨 둔다. */
     @Synchronized fun opRejected(op: JSONObject) { op.remove("_flying"); if (op.optString("op") == "create") op.put("_fail", true) else ops().remove(op); saveOps() }
-    /** 보낸 변경이 들어간 새 데이터를 받았으니 겹쳐 그릴 필요가 없다. */
-    @Synchronized fun dropSent() { if (ops().removeAll { it.has("_sent") }) saveOps() }
+    /** 보낸 변경이 들어간 새 데이터를 받았으니 겹쳐 그릴 필요가 없다. 페이지의 체크는 여기 들어 있지 않으므로 그 페이지를 다시 받을 때까지 남긴다. */
+    @Synchronized fun dropSent(pages: Set<String>) { if (ops().removeAll { it.has("_sent") && !(it.optString("op") == "check" && it.optString("id") in pages) }) saveOps() }
+    @Synchronized fun dropSentChecks(page: String) { if (ops().removeAll { sentCheck(it, page) }) saveOps() }
+    @Synchronized fun hasSentChecks(page: String) = ops().any { sentCheck(it, page) }
+    private fun sentCheck(o: JSONObject, page: String) = o.has("_sent") && o.optString("op") == "check" && o.optString("id") == page
     @Synchronized fun takeFailed(): JSONObject? = ops().firstOrNull { it.has("_fail") && !it.has("_file") }?.also { ops().remove(it); saveOps() }
     @Synchronized fun hasUnsent() = ops().any { !it.has("_sent") && !it.has("_fail") }
 

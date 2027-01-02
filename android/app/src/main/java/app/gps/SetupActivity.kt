@@ -12,7 +12,7 @@ class SetupActivity : Activity() {
     override fun onCreate(b: Bundle?) {
         super.onCreate(b); setContentView(R.layout.a_setup); fitInsets(findViewById(R.id.root))
         val url = findViewById<EditText>(R.id.url); val msg = findViewById<TextView>(R.id.msg)
-        if (b == null) { url.setText(Store.server ?: BuildConfig.SERVER); url.setSelection(url.text.length) }
+        if (b == null) { url.setText(Store.server.orEmpty()); url.setSelection(url.text.length) }
         val save = {
             val o = Store.origin(url.text.toString())
             if (o == null) msg.text = "https://로 시작하는 주소를 적어 주세요"

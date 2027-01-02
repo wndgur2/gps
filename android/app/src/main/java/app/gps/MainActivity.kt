@@ -3,6 +3,8 @@ package app.gps
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.app.AlarmManager
+import android.app.AlertDialog
 import android.content.ActivityNotFoundException
 import android.content.ContentValues
 import android.content.Intent
@@ -15,6 +17,7 @@ import android.os.Environment
 import android.os.Handler
 import android.os.Looper
 import android.provider.MediaStore
+import android.provider.Settings
 import android.util.Base64
 import android.view.View
 import android.view.ViewGroup
@@ -209,11 +212,21 @@ class MainActivity : Activity() {
 
     /** 울릴 알림이 있고 앱을 보고 있을 때만 묻는다. 두 번(다른 날)까지만 묻고 더 조르지 않는다. */
     private fun askNotifications() {
-        if (Build.VERSION.SDK_INT < 33 || !front || Reminders.allowed(this) || !Reminders.waiting()) return
+        if (Build.VERSION.SDK_INT < 33 || !front || !Reminders.waiting()) return
+        if (Reminders.allowed(this)) return askExact()
         val today = java.time.LocalDate.now().toString(); val days = Store.prefs.getString("askedOn", null)?.split(',').orEmpty()
         if (days.size >= 2 || today in days) return
         Store.prefs.edit().putString("askedOn", (days + today).joinToString(",")).apply()
         requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 2)
+    }
+
+    /** 정확한 시각에 울리는 권한은 설정에서만 켤 수 있다. 한 번만 묻고, 켜지 않으면 조금 늦게 울린다. */
+    private fun askExact() {
+        if (Reminders.exact(getSystemService(AlarmManager::class.java)) || Store.prefs.getBoolean("askedExact", false)) return
+        Store.prefs.edit().putBoolean("askedExact", true).apply()
+        AlertDialog.Builder(this).setTitle("알림을 제시간에 받을까요?").setMessage("설정에서 '알람 및 리마인더'를 허용하면 정한 시각에 바로 울려요. 허용하지 않으면 조금 늦을 수 있어요.")
+            .setNegativeButton("괜찮아요", null)
+            .setPositiveButton("설정 열기") { _, _ -> try { startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:$packageName"))) } catch (_: ActivityNotFoundException) { toast("설정을 열지 못했어요") } }.show()
     }
 
     private companion object {

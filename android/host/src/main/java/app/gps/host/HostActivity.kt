@@ -42,7 +42,7 @@ class HostActivity : Activity() {
                 contentResolver.openOutputStream(u)!!.use { android.graphics.Bitmap.createBitmap(1200, 800, android.graphics.Bitmap.Config.ARGB_8888).apply { eraseColor(0xff386f3b.toInt()) }.compress(android.graphics.Bitmap.CompressFormat.JPEG, 90, it) }; u
             })
             startActivity((if (uris.size == 1) Intent(Intent.ACTION_SEND).putExtra(Intent.EXTRA_STREAM, uris[0]) else Intent(Intent.ACTION_SEND_MULTIPLE).putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris))
-                .setType("image/jpeg").setPackage("app.gps").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION).apply { clipData = android.content.ClipData.newRawUri(null, uris[0]).also { c -> uris.drop(1).forEach { c.addItem(android.content.ClipData.Item(it)) } } }); return
+                .setType("image/jpeg").setPackage("io.github.wndgur2.incipit").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION).apply { clipData = android.content.ClipData.newRawUri(null, uris[0]).also { c -> uris.drop(1).forEach { c.addItem(android.content.ClipData.Item(it)) } } }); return
         }
         val prefs = getSharedPreferences("h", 0)
         val spec = i.getStringExtra("show"); val m = AppWidgetManager.getInstance(this)
@@ -50,7 +50,7 @@ class HostActivity : Activity() {
             host.appWidgetIds.forEach { host.deleteAppWidgetId(it) }
             spec.split(',').map { s ->
                 val (name, size) = s.split(':'); val (w, h) = size.split('x').map { it.toFloat() }; val id = host.allocateAppWidgetId()
-                check(m.bindAppWidgetIdIfAllowed(id, ComponentName("app.gps", "app.gps.${name}Widget"), Bundle().apply {
+                check(m.bindAppWidgetIdIfAllowed(id, ComponentName("io.github.wndgur2.incipit", "app.gps.${name}Widget"), Bundle().apply {
                     putParcelableArrayList(AppWidgetManager.OPTION_APPWIDGET_SIZES, arrayListOf(SizeF(w, h)))
                     putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, w.toInt()); putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, w.toInt()); putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, h.toInt()); putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, h.toInt())
                 })) { "grantbind 먼저" }

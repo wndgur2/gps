@@ -8,7 +8,6 @@ struct TodayView: View {
     @Environment(\.family) private var family
     var body: some View {
         let list = entry.state.today(entry.day), rest = list.filter { !$0.done }
-        #if os(iOS)
         switch family {
         case .accessoryInline: Text(rest.first.map { "오늘: \($0.title)" } ?? (list.isEmpty ? "오늘은 비어 있어요" : "오늘 할 일을 마쳤어요")).widgetURL(Route.open("").url)
         case .accessoryRectangular:
@@ -19,9 +18,6 @@ struct TodayView: View {
             }
         default: card(list)
         }
-        #else
-        card(list)
-        #endif
     }
     private func card(_ list: [Item]) -> some View {
         Card(entry: entry) {

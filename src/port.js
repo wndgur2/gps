@@ -4,15 +4,15 @@ import { schema, toBlocks } from './editor/schema'
 import { create, find, peek, name, ctx, commit, ops, addFile, items, update } from './store'
 import { toMd, fromMd } from '../shared/md.js'
 import { toHtml, pageHtml, parseCsv, csv, each, fresh } from '../shared/blocks.js'
-import { propsOf, query, read, show } from '../shared/data.js'
+import { propsOf, blockViews, query, read, show } from '../shared/data.js'
 
 const nm = (i) => name(peek(i)), clean = (s) => s.replace(/[\\/:*?"<>|\n]/g, ' ').trim().slice(0, 100) || '제목 없음', rows = (d, v = {}) => { const ps = propsOf(d).filter((p) => p.type !== 'button'); return [ps.map((p) => p.name), ...query(d, v, ctx).map((x) => ps.map((p) => show(read(x, p, ctx), p, ctx)))] }
 export const save = (n, data, type) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], { type })); a.download = n; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 10000) }
 const meta = (x) => { const d = peek(x.parent ?? '')?.type === 'db' ? peek(x.parent) : ops.isGps(x) ? find('gps') : null; if (!d) return []; return propsOf(d).filter((p) => p.type !== 'title' && p.type !== 'button').map((p) => [p.name, show(read(x, p, ctx), p, ctx)]).filter(([, v]) => v) }
 const md = (x) => `# ${x.icon && !/^(https?:|\/|data:)/.test(x.icon) ? x.icon + ' ' : ''}${name(x)}\n\n${meta(x).map(([k, v]) => `${k}: ${v}\n`).join('')}${meta(x).length ? '\n' : ''}${toMd(x.blocks ?? [], nm)}\n`
 const abs = (u) => u?.startsWith('/') ? location.origin + u : u
-async function html(x) { const { default: katex } = await import('katex'), m = meta(x), t = (d) => '<table>' + rows(d).map((r, i) => '<tr>' + r.map((c) => `<t${i ? 'd' : 'h'}>${c.replace(/[&<]/g, (k) => k === '&' ? '&amp;' : '&lt;')}</t${i ? 'd' : 'h'}>`).join('') + '</tr>').join('') + '</table>'
-  const body = toHtml(x.blocks ?? [], { name: nm, file: abs, math: (s, b) => katex.renderToString(s, { displayMode: b, throwOnError: false, output: 'mathml' }), sync: (i) => peek(i)?.blocks, table: (p) => peek(p.db) ? t(peek(p.db)) : '' }); return pageHtml({ title: name(x), icon: /^(https?:|\/|data:)/.test(x.icon ?? '') ? '' : x.icon, cover: abs(x.cover), body: (m.length ? '<table>' + m.map(([k, v]) => `<tr><th>${k.replace(/</g, '&lt;')}</th><td>${v.replace(/</g, '&lt;')}</td></tr>`).join('') + '</table>' : '') + body + (x.type === 'db' ? t(x) : '') }) }
+async function html(x) { const { default: katex } = await import('katex'), m = meta(x), t = (d, v) => '<table>' + rows(d, v).map((r, i) => '<tr>' + r.map((c) => `<t${i ? 'd' : 'h'}>${c.replace(/[&<]/g, (k) => k === '&' ? '&amp;' : '&lt;')}</t${i ? 'd' : 'h'}>`).join('') + '</tr>').join('') + '</table>'
+  const body = toHtml(x.blocks ?? [], { name: nm, file: abs, math: (s, b) => katex.renderToString(s, { displayMode: b, throwOnError: false, output: 'mathml' }), sync: (i) => peek(i)?.blocks, table: (p) => peek(p.db) ? t(peek(p.db), p.views?.length ? blockViews(p).find((v) => v.id === p.view) ?? p.views[0] : {}) : '' }); return pageHtml({ title: name(x), icon: /^(https?:|\/|data:)/.test(x.icon ?? '') ? '' : x.icon, cover: abs(x.cover), body: (m.length ? '<table>' + m.map(([k, v]) => `<tr><th>${k.replace(/</g, '&lt;')}</th><td>${v.replace(/</g, '&lt;')}</td></tr>`).join('') + '</table>' : '') + body + (x.type === 'db' ? t(x) : '') }) }
 const one = async (x, f) => x.type === 'db' && f === 'md' ? [[clean(name(x)) + '.csv', csv(rows(x))]] : [[clean(name(x)) + (f === 'md' ? '.md' : '.html'), f === 'md' ? md(x) : await html(x)]]
 export async function exportItem(id, f) { const [[n, t]] = await one(peek(id), f); save(n, t, f === 'md' ? 'text/markdown' : 'text/html') }
 // 하위 페이지와 올린 파일까지 묶는다
@@ -22,7 +22,7 @@ export async function exportZip(ids, f, title) {
   for (const i of ids) await walk(peek(i), ''); for (const u of urls) try { const r = await fetch(u); if (r.ok) put(u.slice(1), new Uint8Array(await r.arrayBuffer())) } catch { }
   save(clean(title) + '.zip', zipSync(out, { level: 6 }), 'application/zip')
 }
-export const everything = () => exportZip(items().filter((x) => !x.parent || !peek(x.parent)).map((x) => x.id), 'md', 'GPS 전체')
+export const everything = () => exportZip([...(ctx.raw('home') ? ['home'] : []), ...items().filter((x) => !x.parent || !peek(x.parent)).map((x) => x.id)], 'md', 'GPS 전체')
 export async function print(id) { const f = document.createElement('iframe'); f.style.cssText = 'position:fixed;width:0;height:0;border:0'; f.srcdoc = await html(peek(id)); document.body.append(f); f.onload = async () => { await Promise.all([...f.contentDocument.images].map((i) => i.decode().catch(() => { }))); f.contentWindow.onafterprint = () => f.remove(); f.contentWindow.print() } }
 
 const fromHtml = (h) => { const d = new DOMParser().parseFromString(h, 'text/html'); d.querySelectorAll('script,style,head').forEach((e) => e.remove()); const t = d.querySelector('h1'), title = t?.textContent.trim(); if (t) t.remove(); return { title, blocks: fresh(toBlocks(Parser.fromSchema(schema).parse(d.body))) } }

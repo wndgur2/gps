@@ -4,7 +4,6 @@ import QuickLook
 import SwiftUI
 import WebKit
 
-#if os(iOS)
 /// 웹 앱은 서비스 워커가 화면을 저장해 둬서 끊겨도 열린다. 아이폰은 Info.plist의 WKAppBoundDomains에 적힌 주소에서만 서비스 워커를 허용하는데,
 /// 서버 주소는 앱에서 정하므로 WebKit이 그 값을 물을 때 지금 주소로 답한다. WebKit은 앱이 켜진 뒤 한 번만 묻는다.
 private final class BoundBundle: Bundle, @unchecked Sendable {
@@ -12,7 +11,6 @@ private final class BoundBundle: Bundle, @unchecked Sendable {
     static func bind(_ s: String) { server = s; object_setClass(Bundle.main, BoundBundle.self) }
     override func object(forInfoDictionaryKey key: String) -> Any? { key == "WKAppBoundDomains" ? Self.server.map { [$0] } : super.object(forInfoDictionaryKey: key) }
 }
-#endif
 
 /// 웹 앱을 담는 화면. 로그인 쿠키를 위젯과 나누고, 바깥 주소는 브라우저로 보낸다.
 @MainActor final class WebHost: NSObject {
@@ -29,9 +27,7 @@ private final class BoundBundle: Bundle, @unchecked Sendable {
     init(model: AppModel) {
         self.model = model
         let c = WKWebViewConfiguration()
-        #if os(iOS)
         if let s = Store.shared.session?.server { BoundBundle.bind(s); c.limitsNavigationsToAppBoundDomains = true }
-        #endif
         // 웹이 서버에 저장을 마치면 GPSApple.refresh()를 불러 위젯을 새로 그리게 한다
         c.userContentController.addUserScript(WKUserScript(source: "window.GPSApple={refresh:()=>webkit.messageHandlers.gps.postMessage('refresh')}", injectionTime: .atDocumentStart, forMainFrameOnly: true))
         view = WKWebView(frame: .zero, configuration: c)
@@ -39,20 +35,14 @@ private final class BoundBundle: Bundle, @unchecked Sendable {
         c.userContentController.add(Weak(self), name: "gps")
         cookies.add(self)
         view.navigationDelegate = self; view.uiDelegate = self; view.allowsBackForwardNavigationGestures = true
-        #if os(iOS)
         view.isOpaque = false; view.backgroundColor = .clear; view.scrollView.contentInsetAdjustmentBehavior = .never
-        #else
-        view.setValue(false, forKey: "drawsBackground")
-        #endif
         start()
     }
 
     private func page(_ path: String) -> URL? { (Store.shared.session?.server).flatMap { URL(string: $0 + path) } }
     func start(_ hash: String = "") {
         guard let u = page("/" + (hash.isEmpty ? "" : "#" + hash)) else { return }
-        #if os(iOS)
         if BoundBundle.server != Store.shared.session?.server { ready = false; model?.failure = "서버 주소를 바꿨어요. 앱을 완전히 닫았다가 다시 열어 주세요."; return }
-        #endif
         ready = false; if model?.failure != nil { model?.failure = nil }; view.load(URLRequest(url: u))
     }
     func reload() { if ready { view.reload() } else { start() } }
@@ -70,23 +60,13 @@ private final class BoundBundle: Bundle, @unchecked Sendable {
     }
 
     fileprivate func say(_ text: String) {
-        #if os(macOS)
-        let a = NSAlert(); a.messageText = text; a.runModal()
-        #else
         let a = UIAlertController(title: text, message: nil, preferredStyle: .alert); a.addAction(UIAlertAction(title: "확인", style: .default)); top?.present(a, animated: true)
-        #endif
     }
     private func external(_ u: URL) {
         guard ["http", "https", "mailto", "tel"].contains(u.scheme ?? "") else { return }
-        #if os(macOS)
-        NSWorkspace.shared.open(u)
-        #else
         UIApplication.shared.open(u)
-        #endif
     }
-    #if os(iOS)
     private var top: UIViewController? { var v = view.window?.rootViewController; while let p = v?.presentedViewController { v = p }; return v }
-    #endif
 
     // MARK: 소셜 로그인. 구글은 앱 안 웹 화면에서의 로그인을 막으므로 시스템 브라우저에서 하고, 한 번만 쓰는 코드로 넘겨받는다.
     private func social(_ u: URL) {
@@ -159,10 +139,6 @@ extension WebHost: WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate, ASWeb
         return nil
     }
     func webView(_: WKWebView, runJavaScriptConfirmPanelWithMessage t: String, initiatedByFrame _: WKFrameInfo) async -> Bool {
-        #if os(macOS)
-        let a = NSAlert(); a.messageText = t; a.addButton(withTitle: "확인"); a.addButton(withTitle: "취소")
-        return a.runModal() == .alertFirstButtonReturn
-        #else
         guard let top else { return false }
         return await withCheckedContinuation { done in
             let a = UIAlertController(title: nil, message: t, preferredStyle: .alert)
@@ -170,16 +146,9 @@ extension WebHost: WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate, ASWeb
             a.addAction(UIAlertAction(title: "확인", style: .default) { _ in done.resume(returning: true) })
             top.present(a, animated: true)
         }
-        #endif
     }
-    #if os(macOS)
-    func webView(_: WKWebView, runOpenPanelWith p: WKOpenPanelParameters, initiatedByFrame _: WKFrameInfo) async -> [URL]? {
-        let o = NSOpenPanel(); o.allowsMultipleSelection = p.allowsMultipleSelection; o.canChooseDirectories = p.allowsDirectories
-        return await o.begin() == .OK ? o.urls : nil
-    }
-    #endif
 
-    // MARK: 내려받기. Mac은 다운로드 폴더에, 아이폰은 공유 창으로.
+    // MARK: 내려받기. 받은 파일은 공유 창으로 넘긴다.
     func webView(_: WKWebView, navigationAction _: WKNavigationAction, didBecome d: WKDownload) { d.delegate = self }
     func webView(_: WKWebView, navigationResponse _: WKNavigationResponse, didBecome d: WKDownload) { d.delegate = self }
     func download(_ d: WKDownload, decideDestinationUsing r: URLResponse, suggestedFilename name: String) async -> URL? {
@@ -187,10 +156,7 @@ extension WebHost: WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate, ASWeb
         let fm = FileManager.default, clean = name.replacingOccurrences(of: "/", with: " ")
         // 그림과 PDF만 바로 보여 주고, 나머지는 내려받기와 같다
         if !((r.mimeType ?? "").hasPrefix("image/") || r.mimeType == "application/pdf") { showing.remove(ObjectIdentifier(d)) }
-        var dir = fm.temporaryDirectory.appending(path: UUID().uuidString)
-        #if os(macOS)
-        if !showing.contains(ObjectIdentifier(d)) { dir = fm.urls(for: .downloadsDirectory, in: .userDomainMask)[0] }
-        #endif
+        let dir = fm.temporaryDirectory.appending(path: UUID().uuidString)
         try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
         var u = dir.appending(path: clean), n = 2
         while fm.fileExists(atPath: u.path) { let base = (clean as NSString).deletingPathExtension, ext = (clean as NSString).pathExtension; u = dir.appending(path: "\(base) \(n)" + (ext.isEmpty ? "" : "." + ext)); n += 1 }
@@ -200,36 +166,21 @@ extension WebHost: WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate, ASWeb
     func downloadDidFinish(_ d: WKDownload) {
         guard let u = files.removeValue(forKey: ObjectIdentifier(d)) else { return }
         let show = showing.remove(ObjectIdentifier(d)) != nil
-        #if os(macOS)
-        if show { NSWorkspace.shared.open(u); return }
-        NSWorkspace.shared.activateFileViewerSelecting([u])
-        #else
         if show { shown = u; let q = QLPreviewController(); q.dataSource = self; top?.present(q, animated: true); return }
         let s = UIActivityViewController(activityItems: [u], applicationActivities: nil)
         s.popoverPresentationController?.sourceView = view; s.popoverPresentationController?.sourceRect = CGRect(x: view.bounds.midX, y: view.bounds.midY, width: 1, height: 1)
         top?.present(s, animated: true)
-        #endif
     }
     func download(_ d: WKDownload, didFailWithError _: Error, resumeData _: Data?) { showing.remove(ObjectIdentifier(d)); guard files.removeValue(forKey: ObjectIdentifier(d)) != nil else { return }; say("파일을 받지 못했어요. 다시 눌러 주세요") }
 }
 
-#if os(iOS)
 extension WebHost: QLPreviewControllerDataSource {
     func numberOfPreviewItems(in _: QLPreviewController) -> Int { shown == nil ? 0 : 1 }
     func previewController(_: QLPreviewController, previewItemAt _: Int) -> QLPreviewItem { shown! as NSURL }
 }
-#endif
 
-#if os(macOS)
-struct WebScreen: NSViewRepresentable {
-    var host: WebHost
-    func makeNSView(context _: Context) -> WKWebView { host.view }
-    func updateNSView(_: WKWebView, context _: Context) {}
-}
-#else
 struct WebScreen: UIViewRepresentable {
     var host: WebHost
     func makeUIView(context _: Context) -> WKWebView { host.view }
     func updateUIView(_: WKWebView, context _: Context) {}
 }
-#endif

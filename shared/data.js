@@ -13,6 +13,24 @@ export const SYS = [
   { id: '$date', name: '날짜', type: 'date', sys: 'date' }, { id: '$days', name: '요일', type: 'multi', sys: 'days', options: [1, 2, 3, 4, 5, 6, 0].map((d) => ({ id: String(d), name: DAYS[d], color: 'blue' })) }, { id: '$links', name: '연결', type: 'relation', sys: 'links', db: 'gps' },
 ]
 export const GPS = { id: 'gps', type: 'db', title: 'GPS', icon: null, schema: [], props: {}, blocks: [], links: [], days: [], order: 0, createdAt: 0, updatedAt: 0, views: [{ id: 'v-table', name: '표', kind: 'table', show: ['$type', '$status', '$date', '$links'] }, { id: 'v-board', name: '보드', kind: 'board', group: '$status', show: ['$date', '$days', '$links'] }, { id: 'v-cal', name: '캘린더', kind: 'calendar', date: '$date' }, { id: 'v-time', name: '타임라인', kind: 'timeline', date: '$date', show: ['$status'] }] }
+// 모아 보기: GPS에서 골라 보여 주는 블록. 보기를 블록이 따로 가져서 바꿔도 GPS 화면은 그대로다.
+const R = (p, c, v) => ({ p, c, v }), SETS = {
+  goals: { t: '목표', k: 'goal 카드', v: { kind: 'gallery', cover: 'both', open: 'full', show: [], filter: { op: 'and', rules: [R('$type', 'is', ['goal'])] } } },
+  today: { t: '오늘', k: 'today 할 일', v: { kind: 'list', tick: true, show: ['$links'], filter: { op: 'or', rules: [R('$date', 'is', 'today'), { op: 'and', rules: [R('$type', 'is', ['system']), R('$days', 'has', ['today']), R('$status', 'not', ['paused', 'done'])] }] } } },
+  soon: { t: '다가오는 계획', k: 'soon plan 예정', v: { kind: 'list', tick: true, show: ['$date', '$links'], sorts: [{ p: '$date', dir: 'asc' }], filter: { op: 'and', rules: [R('$type', 'is', ['plan']), R('$status', 'not', ['done']), R('$date', 'after', 'today')] } } },
+  worry: { t: '고민', k: 'worry', v: { kind: 'list', show: ['$links'], filter: { op: 'and', rules: [R('$type', 'is', ['worry']), R('$status', 'not', ['done'])] } } },
+  won: { t: '이룬 목표', k: 'won done goal', v: { kind: 'gallery', size: 's', open: 'full', show: [], filter: { op: 'and', rules: [R('$type', 'is', ['goal']), R('$status', 'is', ['done'])] } } },
+}
+export const LISTS = { fav: '즐겨찾기', recent: '최근에 고친 것' }
+export const SECTIONS = { ...Object.fromEntries(Object.entries(SETS).map(([k, s]) => [k, { t: s.t, k: s.k }])), fav: { t: LISTS.fav, k: 'favorite 별' }, recent: { t: LISTS.recent, k: 'recent' } }
+export const section = (k) => LISTS[k] ? { type: 'pages', props: { kind: k } } : { type: 'database', props: { db: 'gps', bare: true, views: [{ id: 'v1', name: SETS[k].t, ...structuredClone(SETS[k].v) }] } }
+// 홈은 id가 home인 페이지다. 고치기 전에는 저장된 것이 없고 이 모습으로 보인다. 블록 id가 늘 같아야 두 기기에서 처음 고쳐도 겹치지 않는다.
+const put = (id, k) => ({ id, ...section(k), children: [] }), col = (id, l) => ({ id, type: 'column', props: { width: 1 }, children: l })
+export const HOME = { id: 'home', type: 'page', title: '홈', icon: null, cover: null, accent: '#386f3b', wide: true, status: 'todo', date: null, props: {}, links: [], days: [], order: 0, createdAt: 0, updatedAt: 0, blocks: [put('home-goals', 'goals'), { id: 'home-cols', type: 'columnList', props: {}, children: [col('home-left', [put('home-today', 'today')]), col('home-right', [put('home-soon', 'soon')])] }, { id: 'home-end', type: 'paragraph', props: {}, content: [], children: [] }] }
+/** 저장하지 않아도 늘 있는 것 */
+export const fixed = (id) => id === 'gps' ? GPS : id === 'home' ? HOME : undefined
+/** 데이터베이스 블록이 보여 줄 보기들. 블록이 따로 가진 것이 먼저다. */
+export const blockViews = (p, db) => p?.views?.length ? p.views : db?.views ?? []
 export const isGps = (x) => !!x && Object.hasOwn(TYPES, x.type)
 export const nameOf = (x) => x?.title?.trim() || '제목 없음'
 export const titleProp = (db) => ({ id: 'title', name: db?.titleName || '이름', type: 'title' })
@@ -80,12 +98,14 @@ export const WHEN = { today: '오늘', tomorrow: '내일', yesterday: '어제', 
 export const condKind = (p) => ['number', 'uid'].includes(p.type) || (p.type === 'rollup' && !['show', 'earliest', 'latest', undefined].includes(p.fn)) ? 'number' : ['select', 'status'].includes(p.type) ? 'select' : ['multi', 'relation'].includes(p.type) ? 'multi' : ['date', 'created', 'edited'].includes(p.type) || (p.type === 'rollup' && ['earliest', 'latest'].includes(p.fn)) ? 'date' : p.type === 'checkbox' ? 'checkbox' : 'text'
 export function span(k) { const t = new Date(), d = (n) => fromDate(new Date(t.getFullYear(), t.getMonth(), t.getDate() + n)).s, w = (t.getDay() + 6) % 7, m = (n) => [fromDate(new Date(t.getFullYear(), t.getMonth() + n, 1)).s, fromDate(new Date(t.getFullYear(), t.getMonth() + n + 1, 0)).s]; return { today: [d(0), d(0)], tomorrow: [d(1), d(1)], yesterday: [d(-1), d(-1)], week: [d(-w), d(6 - w)], nextweek: [d(7 - w), d(13 - w)], lastweek: [d(-7 - w), d(-1 - w)], month: m(0), nextmonth: m(1), lastmonth: m(-1), past7: [d(-7), d(0)], next7: [d(0), d(7)], past30: [d(-30), d(0)], next30: [d(0), d(30)], year: [t.getFullYear() + '-01-01', t.getFullYear() + '-12-31'] }[k] ?? [String(k ?? '').slice(0, 10), String(k ?? '').slice(0, 10)] }
 const list = (v) => Array.isArray(v) ? v : [v]
+// 요일 조건의 'today'는 볼 때의 요일이다
+const dayOf = (p, i) => p.sys === 'days' && i === 'today' ? String(new Date().getDay()) : i
 function pass(x, r, db, ctx) {
   const p = propOf(db, r.p); if (!p) return true
   const v = read(x, p, ctx), c = r.c, k = condKind(p); if (c === 'empty') return blank(v) || !!v?.err; if (c === 'filled') return !blank(v) && !v?.err
   if (k === 'checkbox') return !!v === !!(r.v ?? true); if (r.v === undefined || r.v === null || r.v === '' || (Array.isArray(r.v) && !r.v.length)) return true
   if (k === 'number') { const a = typeof v === 'number' ? v : null, b = +r.v; if (a === null) return c === 'not'; return { is: a === b, not: a !== b, gt: a > b, lt: a < b, gte: a >= b, lte: a <= b }[c] ?? true }
-  if (k === 'select') { const on = list(r.v).includes(v); return c === 'not' ? !on : on } if (k === 'multi') { const on = list(r.v).some((i) => (v ?? []).includes(i)); return c === 'hasnt' ? !on : on }
+  if (k === 'select') { const on = list(r.v).includes(v); return c === 'not' ? !on : on } if (k === 'multi') { const on = list(r.v).some((i) => (v ?? []).includes(dayOf(p, i))); return c === 'hasnt' ? !on : on }
   if (k === 'date') { if (!isDate(v)) return false; const [a, b] = span(r.v), s = v.s.slice(0, 10), e = (v.e ?? v.s).slice(0, 10); return { is: s <= b && e >= a, within: s <= b && e >= a, before: s < a, after: s > b, onbefore: s <= b, onafter: s >= a }[c] ?? true }
   const a = show(v, p, ctx).toLowerCase(), b = String(r.v).toLowerCase(); return { has: a.includes(b), hasnt: !a.includes(b), is: a === b, not: a !== b, starts: a.startsWith(b), ends: a.endsWith(b) }[c] ?? true
 }
@@ -128,7 +148,8 @@ export function write(x, p, v, ctx) {
 export function defaults(db, view, ctx, more = []) {
   const x = { id: '', props: {}, links: [], days: [] }, set = {}
   const put = (p, v) => { for (const w of write({ ...x, ...set, props: { ...set.props } }, p, v, { ...ctx, linked: () => set.links ?? [] })) if (w.id === '') Object.assign(set, w.set) }
-  if (view?.filter && view.filter.op !== 'or') for (const r of view.filter.rules) { const p = !r.rules && propOf(db, r.p); if (!p || FIXED.has(p.type) || p.back) continue; const k = condKind(p), v = Array.isArray(r.v) ? r.v[0] : r.v; if (k === 'checkbox') put(p, !!(r.v ?? true)); else if (v === undefined || v === '') continue; else if (k === 'select' && r.c === 'is') put(p, v); else if (k === 'multi' && r.c === 'has') put(p, [v]); else if (k === 'date' && ['is', 'within', 'onafter', 'onbefore'].includes(r.c)) put(p, { s: span(v)[0] }); else if (k === 'number' && r.c === 'is') put(p, +v); else if (k === 'text' && r.c === 'is') put(p, v) }
+  // '또는'이면 첫 조건에만 맞춘다
+  if (view?.filter) for (const r of view.filter.op === 'or' ? view.filter.rules.slice(0, 1) : view.filter.rules) { const p = !r.rules && propOf(db, r.p); if (!p || FIXED.has(p.type) || p.back) continue; const k = condKind(p), v = Array.isArray(r.v) ? r.v[0] : r.v; if (k === 'checkbox') put(p, !!(r.v ?? true)); else if (v === undefined || v === '') continue; else if (k === 'select' && r.c === 'is') put(p, v); else if (k === 'multi' && r.c === 'has') put(p, [dayOf(p, v)]); else if (k === 'date' && r.c === 'after') { const d = toDate(span(v)[1]); if (d) { d.setDate(d.getDate() + 1); put(p, { s: fromDate(d).s }) } } else if (k === 'date' && ['is', 'within', 'onafter', 'onbefore'].includes(r.c)) put(p, { s: span(v)[0] }); else if (k === 'number' && r.c === 'is') put(p, +v); else if (k === 'text' && r.c === 'is') put(p, v) }
   for (const [pid, gid] of more) { const p = propOf(db, pid); if (!p || FIXED.has(p.type) || p.back || gid === '') continue; put(p, ['multi', 'relation'].includes(p.type) ? [gid] : p.type === 'checkbox' ? gid === 'true' : p.type === 'date' ? { s: gid.length === 4 ? gid + '-01-01' : gid.length === 7 ? gid + '-01' : gid } : p.type === 'number' ? +gid : gid) }
   return set
 }

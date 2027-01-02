@@ -1,12 +1,14 @@
 import { createSignal, createResource, onMount, For, Show } from 'solid-js'
 import { login, api, unsent, switchUser, stay, closeAccount } from './sync'
 import { say, confirm } from './ui'
+import { brands } from '../shared/brands.js'
 
 // 소셜 로그인을 마치고 돌아오면 주소에 결과가 붙어 온다
 const SAID = { fail: '로그인하지 못했어요. 다시 해 주세요.', cancel: '로그인을 취소했어요.', closed: '지금은 새로 가입할 수 없어요.', wait: '너무 많이 시도했어요. 잠시 뒤에 다시 해 주세요.', again: '로그인이 풀리거나 계정이 바뀌어서 연결하지 못했어요. 로그인하고 다시 연결해 주세요.', taken: '이미 다른 GPS 계정에 연결된 소셜 계정이에요. 그 계정을 쓰지 않으면, 그 소셜로 로그인해 계정을 삭제한 뒤 다시 연결해 주세요.', none: '그 소셜 계정으로 만든 GPS 계정이 없어요. 다른 방법으로 확인해 주세요.', same: '그 계정에는 이미 같은 곳의 다른 소셜 계정이 연결되어 있어요.', one: '이미 같은 곳의 다른 계정이 연결되어 있어요. 먼저 해제해 주세요.', linked: '연결했어요. 이제 이 계정으로도 로그인할 수 있어요.' }
 const how = new URLSearchParams(location.search).get('login'); if (how) history.replaceState(history.state, '', location.pathname + location.hash)
 /** 계정 설정에서 떠났다가 돌아왔으면 'account' */
 export const arrived = ['linked', 'taken', 'one'].includes(how) ? 'account' : null
+const Social = (p) => <a class="social" href={p.href} style={brands[p.id].css}><span innerHTML={brands[p.id].logo} />{brands[p.id].text}</a>
 const Name = (p) => ({ google: 'Google', kakao: '카카오', naver: '네이버' })[p.id] ?? p.id
 
 export default function Login(p) {
@@ -22,7 +24,7 @@ export default function Login(p) {
     <form class="alt" onSubmit={go}><label class="ds-field"><span class="ds-label">{fresh() ? '이메일' : '이메일 또는 아이디'}</span><input class="ds-input" type="text" inputmode="email" name="login" autocomplete="username" autocapitalize="none" spellcheck={false} required ref={(el) => setTimeout(() => el.focus())} /></label>
       <label class="ds-field"><span class="ds-label">비밀번호{fresh() ? ' (10자 이상)' : ''}</span><input class="ds-input" type="password" name="password" autocomplete={fresh() ? 'new-password' : 'current-password'} minlength={fresh() ? 10 : undefined} required /></label>
       <Show when={err()}><p role="alert">{err()}</p></Show><button class="ds-btn ds-btn--primary" disabled={busy()} aria-busy={busy()}>{fresh() ? '가입하기' : '로그인'}</button><Show when={me()?.mail && !fresh()}><button class="ds-btn ds-btn--ghost" type="button" onClick={() => { setErr(''); setLost('') }}>비밀번호를 잊었어요</button></Show></form>
-    <Show when={me()?.social.length}><div class="or">또는</div><div class="alt"><For each={me().social}>{(s) => <a class="ds-btn" href={'/auth/' + s.id}>{s.name}로 계속하기</a>}</For></div></Show>
+    <Show when={me()?.social.length}><div class="or">또는</div><div class="alt"><For each={me().social}>{(s) => <Social id={s.id} href={'/auth/' + s.id} />}</For></div></Show>
     <Show when={me()?.join && !p.again}><button class="ds-btn ds-btn--ghost" type="button" onClick={flip}>{fresh() ? '이미 계정이 있어요' : '처음이에요. 이메일로 가입하기'}</button></Show><a class="ds-btn ds-btn--ghost" href="/privacy" target="_blank" rel="noopener">개인정보 처리방침</a></div></Show></Show></Show>
 }
 
@@ -37,7 +39,7 @@ function Fresh(p) {
       <p>쓰던 계정으로 한 번 확인하면, 다음부터 {Name(f)}로 바로 들어와요.</p>
       <form class="alt" onSubmit={(e) => { e.preventDefault(); const v = new FormData(e.target); act('social/old', { login: v.get('login'), password: v.get('password') }, SAID.linked) }}><label class="ds-field"><span class="ds-label">이메일 또는 아이디</span><input class="ds-input" type="text" inputmode="email" name="login" autocomplete="username" autocapitalize="none" spellcheck={false} required ref={(el) => setTimeout(() => el.focus())} /></label>
         <label class="ds-field"><span class="ds-label">비밀번호</span><input class="ds-input" type="password" name="password" autocomplete="current-password" required /></label><Show when={err()}><p role="alert">{err()}</p></Show><button class="ds-btn ds-btn--primary" disabled={busy()} aria-busy={busy()}>확인하고 연결하기</button></form>
-      <Show when={others().length}><div class="or">또는</div><div class="alt"><For each={others()}>{(s) => <a class="ds-btn" href={`/auth/${s.id}?with=1`}>{s.name}로 확인하기</a>}</For></div></Show></Show>
+      <Show when={others().length}><div class="or">또는</div><div class="alt"><For each={others()}>{(s) => <Social id={s.id} href={`/auth/${s.id}?with=1`} />}</For></div></Show></Show>
     <Show when={old() && p.me.join} fallback={<button class="ds-btn ds-btn--ghost" type="button" disabled={busy()} onClick={cancel}>다른 방법으로 로그인하기</button>}><button class="ds-btn ds-btn--ghost" type="button" disabled={busy()} onClick={() => { setErr(''); setOld(false) }}>뒤로</button></Show></div>
 }
 

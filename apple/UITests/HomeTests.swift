@@ -1,3 +1,4 @@
+#if os(iOS)
 import XCTest
 
 /// 시뮬레이터 홈 화면에 위젯을 놓고 체크해 본다. 가짜 서버가 떠 있어야 한다: node android/mock/server.js 8099
@@ -61,3 +62,4 @@ final class HomeTests: XCTestCase {
         XCTAssertTrue(try plans().contains("p2 done"), "위젯에서 누른 체크가 서버에 닿아야 한다")
     }
 }
+#endif

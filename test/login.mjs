@@ -11,7 +11,7 @@ const fill = async (p, login, pw) => { await p.fill('input[name=login]', login);
 const begin = async (p) => { await p.click('text=새로 시작하기') }
 const settings = async (p, t) => { await p.click('.side >> text=설정'); await p.click('.pop >> text=' + t) }
 try {
-  const p = await device({ deviceScaleFactor: 2 }); await p.goto(U); await p.waitForSelector('.or'); await shot(p, 'login'); ok('소셜 단추가 보인다', await p.locator('.or + .alt a').count() === 3)
+  const p = await device({ deviceScaleFactor: 2 }); await p.goto(U); await p.waitForSelector('.or'); await shot(p, 'login'); ok('소셜 단추가 보인다', await p.locator('.or + .alt a').count() === 3); ok('소셜 단추마다 아이콘이 있다', await p.locator('.social svg path').count() > 2 && await p.locator('.social:has(svg)').count() === 3)
   await p.click('text=이메일로 가입하기'); await shot(p, 'join'); await fill(p, 'kim@a.co', 'long-enough-1'); await p.keyboard.press('Enter'); await p.waitForSelector('.home'); await p.waitForTimeout(700); ok('이메일로 가입하면 예시가 보인다', await title(p, '10km'))
   await p.click('.home .ds-btn--primary'); await p.waitForSelector('.ProseMirror'); await p.keyboard.type('김의 목표'); await p.waitForTimeout(900)
   { const sent = p.waitForRequest(/api\/upload/); await p.evaluate(() => { const d = new DataTransfer(); d.items.add(new File(['x'], 'a.txt', { type: 'text/plain' })); document.querySelector('.ProseMirror').dispatchEvent(new ClipboardEvent('paste', { clipboardData: d, bubbles: true, cancelable: true })) }); ok('올리는 파일에 계정을 적는다', (await sent).headers()['x-gps-user'] === await p.evaluate(async () => (await (await fetch('/api/me')).json()).user)) }

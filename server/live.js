@@ -1,9 +1,10 @@
 // 떠 있는 서버의 MCP를 공개 주소로 확인한다: node server/live.js https://주소
-// 10분짜리 임시 토큰을 만들어 쓰고 끝나면 지운다. 만든 시험 항목은 휴지통을 거쳐 완전히 지운다.
+// 처음 만든 계정으로 10분짜리 임시 토큰을 만들어 쓰고 끝나면 지운다. 만든 시험 항목은 휴지통을 거쳐 완전히 지운다.
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js'
 import { issue, revoke } from './auth.js'
-const U = process.argv[2], token = issue('access', 6e5), c = new Client({ name: 'live-check', version: '1' }), say = (t, v) => console.log(t, v)
+import { users } from './accounts.js'
+const U = process.argv[2], token = issue('access', 6e5, users()[0]), c = new Client({ name: 'live-check', version: '1' }), say = (t, v) => console.log(t, v)
 try {
   const no = await fetch(U + '/mcp', { method: 'POST' }); say('로그인 없이 MCP', no.status); say('안내', no.headers.get('www-authenticate'))
   say('자원 안내', JSON.stringify(await (await fetch(U + '/.well-known/oauth-protected-resource/mcp')).json())); const m = await (await fetch(U + '/.well-known/oauth-authorization-server')).json(); say('인증 안내', [m.issuer, m.authorization_endpoint, m.token_endpoint, m.registration_endpoint].join(' '))

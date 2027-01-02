@@ -1,15 +1,15 @@
 import { chromium } from 'playwright-core'; import { spawn } from 'node:child_process'; import { mkdtempSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { join } from 'node:path'
 // 휴지통, 하위 페이지, 데이터베이스 보기, 열, 동기화 블록, 댓글, 공개, 내보내기를 실제 Chrome으로 확인한다: npm run check:ui
 const A = join(import.meta.dirname, '..'), d = mkdtempSync(join(tmpdir(), 'gps-ui2-')); process.env.DATA_DIR = d; const P = 18102, U = `http://localhost:${P}`
-const imp = (f) => import('file://' + encodeURI(A + '/server/' + f)), { setPassword } = await imp('auth.js'), dbm = await imp('db.js'), list = () => dbm.since(0), get = (id) => list().find((x) => x.id === id), named = (t) => list().find((x) => x.title === t)
-const pw = 'local-test-' + Math.random().toString(36).slice(2); setPassword(pw)
+const imp = (f) => import('file://' + encodeURI(A + '/server/' + f)), { setPassword } = await imp('auth.js'), dbm = await imp('db.js'), list = () => dbm.as('owner',()=>dbm.since(0)), get = (id) => list().find((x) => x.id === id), named = (t) => list().find((x) => x.title === t)
+const pw = 'local-test-' + Math.random().toString(36).slice(2); await setPassword(pw)
 const s = spawn('node', ['server/index.js'], { cwd: A, env: { ...process.env, PORT: P, ORIGINS: U, NODE_NO_WARNINGS: '1' }, stdio: 'inherit' }); await new Promise((r) => setTimeout(r, 900))
 const b = await chromium.launch({ channel: 'chrome' }); let bad = 0; const ok = (n, v, x) => { if (!v) bad++; console.log(v ? '통과' : '실패', n, v ? '' : JSON.stringify(x)?.slice(0, 700) ?? '') }
 const c = await b.newContext({ viewport: { width: 1280, height: 1100 }, acceptDownloads: true }); await c.grantPermissions(['clipboard-read', 'clipboard-write']); const p = await c.newPage(); p.setDefaultTimeout(5000)
 p.on('pageerror', (e) => { bad++; console.log('페이지 오류', e.stack.slice(0, 600)) })
 const K = (k) => p.keyboard.press(k), T = (t) => p.keyboard.type(t), W = (n) => p.waitForTimeout(n), html = JSON.stringify, slash = async (t) => { await T('/' + t); await W(120); await K('Enter'); await W(250) }, last = async () => { await p.locator('.ProseMirror > p').last().click(); await W(60) }
 const fresh = async (t) => { await p.click('.side [aria-label="새 페이지"]', { force: true }); await p.waitForSelector('.title'); await W(200); await T(t); await K('Enter'); await W(500); return named(t).id }, more = async (t) => { await p.click('[aria-label="페이지 메뉴"]'); await W(100); await p.click(`.pop >> text=${t}`); await W(300) }, part = async (n, f) => { try { await f() } catch (e) { bad++; console.log('멈춤', n, e.message.slice(0, 600)); await K('Escape') } }
-await p.goto(U); await p.fill('input[type=password]', pw); await K('Enter'); await p.waitForSelector('.home'); await W(900)
+await p.goto(U); await p.fill('input[name=login]', 'gps'); await p.fill('input[type=password]', pw); await K('Enter'); await p.waitForSelector('.home'); await W(900)
 
 await part('하위 페이지와 휴지통', async () => {
   const up = await fresh('위 페이지'); await slash('페이지'); await W(300); await T('아래 페이지'); await W(700); const down = named('아래 페이지'); ok('/페이지로 하위 페이지', down?.parent === up, down); ok('경로 표시', (await p.textContent('.bar')).includes('위 페이지'))
@@ -25,7 +25,7 @@ await part('데이터베이스', async () => {
   for (const t of ['보드', '갤러리', '리스트', '캘린더', '타임라인', '차트', '양식']) { await p.click('.idb [aria-label="보기 추가"]'); await W(100); await p.locator('.pop .opts button', { hasText: t }).first().click(); await W(250) } await W(500); ok('보기 8가지', get(db.id).views.length === 8, get(db.id).views.map((v) => v.kind))
 })
 await part('폰에서 여백과 정렬', async () => {
-  const m = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, colorScheme: 'dark' }), q = await m.newPage(); q.setDefaultTimeout(5000); await q.goto(U); await q.fill('input[type=password]', pw); await q.keyboard.press('Enter'); await q.waitForSelector('.home'); await q.waitForTimeout(900)
+  const m = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, colorScheme: 'dark' }), q = await m.newPage(); q.setDefaultTimeout(5000); await q.goto(U); await q.fill('input[name=login]', 'gps'); await q.fill('input[type=password]', pw); await q.keyboard.press('Enter'); await q.waitForSelector('.home'); await q.waitForTimeout(900)
   const box = (s, n = 0) => q.locator(s).nth(n).boundingBox(), go = async (i) => { await q.goto(U + '/#' + i); await q.waitForTimeout(500) }, goal = named('10km 쉬지 않고 달리기').id
   await go(goal); const seg = await q.evaluate(() => { const e = document.querySelector('.bar .ds-seg'), v = (c) => { const x = new OffscreenCanvas(1, 1).getContext('2d'); x.fillStyle = c; x.fillRect(0, 0, 1, 1); return x.getImageData(0, 0, 1, 1).data[0] }; return v(getComputedStyle(e, '::before').backgroundColor) - v(getComputedStyle(e).backgroundColor) }); ok('어두운 화면에서 고른 쪽이 밝다', seg > 20, seg)
   await q.evaluate(() => document.querySelectorAll('.bar .ds-seg input')[1].click()); await q.waitForSelector('.rows'); await q.locator('.rows > .btn').first().click(); await q.waitForTimeout(200)

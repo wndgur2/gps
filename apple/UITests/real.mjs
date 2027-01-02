@@ -8,8 +8,8 @@ import { join } from 'node:path'
 
 const root = join(import.meta.dirname, '../..'), U = 'http://localhost:8098'
 process.env.DATA_DIR = mkdtempSync(join(tmpdir(), 'gps-real-'))
-const { setPassword } = await import('../../server/auth.js'), { save } = await import('../../server/db.js')
-setPassword('offline-check'); save([{ id: 'goal-offline', set: { type: 'goal', title: '끊겨도 보이는 목표', status: 'doing', blocks: [], links: [], createdAt: Date.now(), updatedAt: Date.now() } }], 'app')
+const { setPassword } = await import('../../server/auth.js'), { save, as } = await import('../../server/db.js')
+await setPassword('offline-check'); as('owner', () => save([{ id: 'goal-offline', set: { type: 'goal', title: '끊겨도 보이는 목표', status: 'doing', blocks: [], links: [], createdAt: Date.now(), updatedAt: Date.now() } }], 'app'))
 let s; const up = async () => { s ??= spawn('node', ['server/index.js'], { cwd: root, env: { ...process.env, PORT: 8098, ORIGINS: U }, stdio: 'inherit' }); for (;;) try { await fetch(U + '/healthz'); return } catch { await new Promise((r) => setTimeout(r, 200)) } }
 const down = () => new Promise((ok) => { if (!s) return ok(); s.on('exit', ok); s.kill('SIGKILL'); s = null })
 await up()

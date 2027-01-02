@@ -1,12 +1,12 @@
 import { chromium } from 'playwright-core'; import { spawn } from 'node:child_process'; import { mkdtempSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { join } from 'node:path'
 // 임시 서버와 실제 Chrome으로 편집, 동기화, MCP, 오프라인을 확인한다: npm run check:ui
 const A=join(import.meta.dirname,'..'), d=mkdtempSync(join(tmpdir(),'gps-ui-')); process.env.DATA_DIR=d; const P=18101,U=`http://localhost:${P}`
-const imp=f=>import('file://'+encodeURI(A+'/server/'+f)); const {issue,setPassword}=await imp('auth.js'); const dbm=await imp('db.js'),db={list:()=>dbm.since(0),get:(id)=>dbm.since(0).find(x=>x.id===id)}
-const pw='local-test-'+Math.random().toString(36).slice(2); setPassword(pw)
+const imp=f=>import('file://'+encodeURI(A+'/server/'+f)); const {issue,setPassword}=await imp('auth.js'); const dbm=await imp('db.js'),db={list:()=>dbm.as('owner',()=>dbm.since(0)),get:(id)=>dbm.as('owner',()=>dbm.since(0)).find(x=>x.id===id)}
+const pw='local-test-'+Math.random().toString(36).slice(2); await setPassword(pw)
 const s=spawn('node',['server/index.js'],{cwd:A,env:{...process.env,PORT:P,ORIGINS:U,NODE_NO_WARNINGS:'1'},stdio:'inherit'}); await new Promise(r=>setTimeout(r,900))
 const b=await chromium.launch({channel:'chrome'}); let bad=0
 const ok=(n,v,x)=>{if(!v)bad++;console.log(v?'통과':'실패',n,v?'':JSON.stringify(x)?.slice(0,900)??'')}
-const dev=async()=>{const c=await b.newContext({viewport:{width:1200,height:1500}});await c.grantPermissions(['clipboard-read','clipboard-write']);const p=await c.newPage();p.on('pageerror',e=>{bad++;console.log('페이지 오류',e.stack.slice(0,600))});p.on('console',m=>m.type()==='error'&&!/401/.test(m.text())&&console.log('콘솔',m.text().slice(0,300)));await p.goto(U);await p.fill('input[type=password]',pw);await p.keyboard.press('Enter');await p.waitForSelector('.home');return{c,p}}
+const dev=async()=>{const c=await b.newContext({viewport:{width:1200,height:1500}});await c.grantPermissions(['clipboard-read','clipboard-write']);const p=await c.newPage();p.on('pageerror',e=>{bad++;console.log('페이지 오류',e.stack.slice(0,600))});p.on('console',m=>m.type()==='error'&&!/401/.test(m.text())&&console.log('콘솔',m.text().slice(0,300)));await p.goto(U);await p.fill('input[name=login]','gps');await p.fill('input[type=password]',pw);await p.keyboard.press('Enter');await p.waitForSelector('.home');return{c,p}}
 try{
  const {c,p}=await dev(); const K=k=>p.keyboard.press(k),T=t=>p.keyboard.type(t),W=n=>p.waitForTimeout(n)
  await W(700); ok('로그인하고 예시 올리기',db.list().length>10,db.list().length)
@@ -28,7 +28,7 @@ try{
  await p.locator('.ProseMirror > p').first().hover();const g=await p.locator('.grip').boundingBox(),q=await p.locator('.ProseMirror > blockquote').boundingBox();await p.mouse.move(g.x+10,g.y+10);await p.mouse.down();await p.mouse.move(q.x+40,q.y+10,{steps:6});await p.mouse.move(q.x+40,q.y+q.height-2,{steps:4});await p.mouse.up();await W(700);ok('손잡이로 끌기',B()[0].type==='heading'&&B().length===ty.length,B().map(x=>x.type)); await p.locator('.ProseMirror > p').first().click();await K('Meta+z');await W(600)
  // MCP로 고치는 동안 커서 유지
  await p.locator('.ProseMirror > p').nth(1).click();await K('Meta+ArrowRight')
- const tk=issue('access',1e6); const mcp=async(name,args)=>{const r=await fetch(U+'/mcp',{method:'POST',headers:{'content-type':'application/json',accept:'application/json, text/event-stream',authorization:'Bearer '+tk},body:JSON.stringify({jsonrpc:'2.0',id:1,method:'tools/call',params:{name,arguments:args}})});return (await r.text())}
+ const tk=issue('access',1e6,'owner'); const mcp=async(name,args)=>{const r=await fetch(U+'/mcp',{method:'POST',headers:{'content-type':'application/json',accept:'application/json, text/event-stream',authorization:'Bearer '+tk},body:JSON.stringify({jsonrpc:'2.0',id:1,method:'tools/call',params:{name,arguments:args}})});return (await r.text())}
  const r=await mcp('append_body',{id,body:'### MCP가 붙인 글\n\n- 가\n  - 나\n\n| ㄱ | ㄴ |\n|---|---|\n| 1 | 2 |'});await W(500);ok('MCP 추가가 열린 글에 보인다',(await p.textContent('.ProseMirror')).includes('MCP가 붙인 글'),r);await T('★');await W(600);ok('커서 유지',B()[7].content.at(-1).text.endsWith('★')&&JSON.stringify(B()).includes('MCP가 붙인'),B()[7])
  // 두 기기가 동시에
  const two=await dev();await two.p.goto(U+'#'+id);await two.p.reload();await two.p.waitForSelector('.glance');await two.p.evaluate(()=>document.querySelectorAll('.bar .ds-seg input')[1].click());await two.p.waitForSelector('.ProseMirror > p');await two.p.locator('.ProseMirror > p').first().click();await two.p.keyboard.press('Meta+ArrowRight');await two.p.keyboard.type(' 둘째 기기');await W(1000);ok('다른 기기 글이 온다',(await p.textContent('.ProseMirror')).includes('둘째 기기'));await T('☆');await W(700);ok('동시에 써도 커서 유지',B()[7].content.at(-1).text.endsWith('★☆')&&JSON.stringify(B()).includes('둘째 기기'),B()[7])

@@ -19,7 +19,7 @@ app.get('/healthz', (q, r) => r.json({ ok: true }))
 app.get('/privacy', privacy)
 
 // 주소마다 OAuth 안내를 따로 준다
-const sites = new Map(ORIGINS.map((o) => { const url = new URL('/mcp', o); return [o.host, { origin: o, router: mcpAuthRouter({ provider, issuerUrl: o, resourceServerUrl: url, resourceName: 'GPS', scopesSupported: ['gps'] }), bearer: requireBearerAuth({ verifier: provider, resourceMetadataUrl: getOAuthProtectedResourceMetadataUrl(url) }) }] }))
+const sites = new Map(ORIGINS.map((o) => { const url = new URL('/mcp', o); return [o.host, { origin: o, router: mcpAuthRouter({ provider, issuerUrl: o, resourceServerUrl: url, resourceName: '인시핏', scopesSupported: ['gps'] }), bearer: requireBearerAuth({ verifier: provider, resourceMetadataUrl: getOAuthProtectedResourceMetadataUrl(url) }) }] }))
 const site = (req) => sites.get(req.headers.host) ?? sites.values().next().value
 app.use((q, r, n) => site(q).router(q, r, n))
 app.get('/oauth/ask/:id', ask)

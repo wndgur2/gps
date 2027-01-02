@@ -36,18 +36,18 @@ final class HomeTests: XCTestCase {
         XCUIDevice.shared.press(.home); sleep(2)
         home.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.62)).press(forDuration: 2); sleep(1); shot("2-edit")
         // 막 설치한 앱의 위젯은 조금 뒤에야 목록에 나온다. 없으면 목록을 닫았다가 다시 연다.
-        let cell = home.collectionViews.cells.matching(NSPredicate(format: "label CONTAINS 'GPS'")).firstMatch
+        let cell = home.collectionViews.cells.matching(NSPredicate(format: "label CONTAINS '인시핏'")).firstMatch
         for n in 0..<8 {
             _ = try found(home.buttons["Edit"], "Edit"); let add = home.buttons["Add Widget"], field = home.searchFields.firstMatch
             for _ in 0..<6 where !field.exists { // 화면이 움직이는 동안의 누르기는 먹지 않는다
                 if !add.exists { home.buttons["Edit"].tap() }
                 if add.waitForExistence(timeout: 5) { add.tap(); _ = field.waitForExistence(timeout: 8) }
             }
-            let search = try found(home.searchFields.firstMatch, "search"); search.tap(); search.typeText("GPS"); shot("3-search")
+            let search = try found(home.searchFields.firstMatch, "search"); search.tap(); search.typeText("인시핏"); shot("3-search")
             if n == 7 || cell.waitForExistence(timeout: 8) { break }
             home.buttons["Close"].firstMatch.tap(); sleep(8)
         }
-        try found(cell, "GPS cell").tap(); sleep(3); shot("5-pages")
+        try found(cell, "인시핏 cell").tap(); sleep(3); shot("5-pages")
         for _ in 0..<3 { home.swipeLeft(); sleep(1) } // 목표 한눈에 세 크기 다음이 작은 다음 단계
         shot("6-next")
         try found(home.buttons.matching(NSPredicate(format: "label ENDSWITH 'Add Widget'")).firstMatch, "Add").tap(); sleep(2)

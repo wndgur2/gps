@@ -165,7 +165,7 @@ class MainActivity : Activity() {
     private fun fail() = runOnUiThread { toast("파일을 받지 못했어요. 다시 눌러 주세요") }
     private fun store(name: String, mime: String, bytes: ByteArray) = try {
         val type = mime.substringBefore(';').ifBlank { "application/octet-stream" }
-        val v = ContentValues().apply { put(MediaStore.Downloads.DISPLAY_NAME, name.ifBlank { "GPS" }.replace(Regex("""[/\\:]"""), " ")); put(MediaStore.Downloads.MIME_TYPE, type); put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS) }
+        val v = ContentValues().apply { put(MediaStore.Downloads.DISPLAY_NAME, name.ifBlank { "인시핏" }.replace(Regex("""[/\\:]"""), " ")); put(MediaStore.Downloads.MIME_TYPE, type); put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS) }
         val uri = contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v)!!
         contentResolver.openOutputStream(uri)!!.use { it.write(bytes) }
         runOnUiThread { toast("다운로드 폴더에 저장했어요") }

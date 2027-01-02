@@ -23,9 +23,9 @@ struct Card<Content: View, Back: View>: View {
         let inside = Group {
             switch entry.phase {
             case .ready: content()
-            case .noServer: Note("GPS를 열어 서버 주소를 알려 주세요")
-            case .signedOut: Note("GPS를 열어 로그인해 주세요")
-            case .loading: Note("GPS에서 불러오고 있어요")
+            case .noServer: Note("인시핏을 열어 서버 주소를 알려 주세요")
+            case .signedOut: Note("인시핏을 열어 로그인해 주세요")
+            case .loading: Note("인시핏에서 불러오고 있어요")
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)

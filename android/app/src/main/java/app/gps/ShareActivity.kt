@@ -23,7 +23,7 @@ class ShareActivity : Activity() {
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
-        if (Store.server == null) { Toast.makeText(this, "GPS 서버 주소를 먼저 정해 주세요", Toast.LENGTH_LONG).show(); startActivity(Intent(this, SetupActivity::class.java)); finish(); return }
+        if (Store.server == null) { Toast.makeText(this, "인시핏 서버 주소를 먼저 정해 주세요", Toast.LENGTH_LONG).show(); startActivity(Intent(this, SetupActivity::class.java)); finish(); return }
         setContentView(R.layout.a_saved); fitInsets(findViewById(R.id.root))
         findViewById<View>(R.id.root).setOnClickListener { finish() }
         say("저장하고 있어요")
@@ -41,7 +41,7 @@ class ShareActivity : Activity() {
     private fun done(op: JSONObject) {
         if (told) return; told = true
         val id = op.str("_id")
-        val text = when { op.has("_sent") -> "GPS에 저장했어요"; op.has("_fail") -> "서버가 받지 않았어요. 빠른 메모에 남겨 둘게요"; Store.signedOut -> "앱에서 로그인하면 저장할게요"; else -> "연결되면 GPS에 저장할게요" }
+        val text = when { op.has("_sent") -> "인시핏에 저장했어요"; op.has("_fail") -> "서버가 받지 않았어요. 빠른 메모에 남겨 둘게요"; Store.signedOut -> "앱에서 로그인하면 저장할게요"; else -> "연결되면 GPS에 저장할게요" }
         if (isFinishing || isDestroyed) { Toast.makeText(applicationContext, text, Toast.LENGTH_SHORT).show(); return }
         say(text)
         if (id != null) findViewById<View>(R.id.open).apply { visibility = View.VISIBLE; setOnClickListener { startActivity(Links.intent(this@ShareActivity, id)); finish() } }

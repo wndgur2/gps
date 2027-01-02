@@ -4,7 +4,7 @@ import { say, confirm } from './ui'
 import { logos } from '../shared/brands.js'
 
 // 소셜 로그인을 마치고 돌아오면 주소에 결과가 붙어 온다
-const SAID = { fail: '로그인하지 못했어요. 다시 해 주세요.', cancel: '로그인을 취소했어요.', closed: '지금은 새로 가입할 수 없어요.', wait: '너무 많이 시도했어요. 잠시 뒤에 다시 해 주세요.', again: '로그인이 풀리거나 계정이 바뀌어서 연결하지 못했어요. 로그인하고 다시 연결해 주세요.', taken: '이미 다른 GPS 계정에 연결된 소셜 계정이에요. 그 계정을 쓰지 않으면, 그 소셜로 로그인해 계정을 삭제한 뒤 다시 연결해 주세요.', none: '그 소셜 계정으로 만든 GPS 계정이 없어요. 다른 방법으로 확인해 주세요.', same: '그 계정에는 이미 같은 곳의 다른 소셜 계정이 연결되어 있어요.', one: '이미 같은 곳의 다른 계정이 연결되어 있어요. 먼저 해제해 주세요.', linked: '연결했어요. 이제 이 계정으로도 로그인할 수 있어요.' }
+const SAID = { fail: '로그인하지 못했어요. 다시 해 주세요.', cancel: '로그인을 취소했어요.', closed: '지금은 새로 가입할 수 없어요.', wait: '너무 많이 시도했어요. 잠시 뒤에 다시 해 주세요.', again: '로그인이 풀리거나 계정이 바뀌어서 연결하지 못했어요. 로그인하고 다시 연결해 주세요.', taken: '이미 다른 인시핏 계정에 연결된 소셜 계정이에요. 그 계정을 쓰지 않으면, 그 소셜로 로그인해 계정을 삭제한 뒤 다시 연결해 주세요.', none: '그 소셜 계정으로 만든 인시핏 계정이 없어요. 다른 방법으로 확인해 주세요.', same: '그 계정에는 이미 같은 곳의 다른 소셜 계정이 연결되어 있어요.', one: '이미 같은 곳의 다른 계정이 연결되어 있어요. 먼저 해제해 주세요.', linked: '연결했어요. 이제 이 계정으로도 로그인할 수 있어요.' }
 const how = new URLSearchParams(location.search).get('login'); if (how) history.replaceState(history.state, '', location.pathname + location.hash)
 /** 계정 설정에서 떠났다가 돌아왔으면 'account' */
 export const arrived = ['linked', 'taken', 'one'].includes(how) ? 'account' : null
@@ -20,7 +20,7 @@ export default function Login(p) {
   const [skip, setSkip] = createSignal(false)
   return <Show when={!(me.loading && ['new', 'none', 'same'].includes(how))}><Show when={skip() || !me()?.fresh} fallback={<Fresh me={me()} again={p.again} done={p.done} skip={() => { setErr(''); setSkip(true) }} />}><Show when={lost() === null} fallback={<div class="login"><h1 class="ds-h1">{lost() ? '메일을 확인해 주세요' : '비밀번호 찾기'}</h1>
     <Show when={lost()} fallback={<><p>가입한 이메일로 로그인 방법과 비밀번호를 다시 정하는 주소를 보내요.</p><form class="alt" onSubmit={find}><label class="ds-field"><span class="ds-label">이메일</span><input class="ds-input" type="email" name="login" autocomplete="username" required ref={(el) => setTimeout(() => el.focus())} /></label><Show when={err()}><p role="alert">{err()}</p></Show><button class="ds-btn ds-btn--primary" disabled={busy()} aria-busy={busy()}>메일 받기</button></form></>}><p role="status">{lost()} 주소로 가입했거나 연결한 계정이 있으면 메일이 도착해요. 보이지 않으면 스팸함도 확인해 주세요.</p></Show>{back}</div>}>
-  <div class="login"><h1 class="ds-h1">{p.again ? '다시 로그인해 주세요' : fresh() ? 'GPS 시작하기' : 'GPS'}</h1><Show when={p.again}><p>고친 내용은 이 기기에 남아 있어요. 쓰던 계정으로 로그인하면 이어서 올려요.</p></Show>
+  <div class="login"><h1 class="ds-h1">{p.again ? '다시 로그인해 주세요' : fresh() ? '인시핏 시작하기' : '인시핏'}</h1><Show when={p.again}><p>고친 내용은 이 기기에 남아 있어요. 쓰던 계정으로 로그인하면 이어서 올려요.</p></Show>
     <form class="alt" onSubmit={go}><label class="ds-field"><span class="ds-label">{fresh() ? '이메일' : '이메일 또는 아이디'}</span><input class="ds-input" type="text" inputmode="email" name="login" autocomplete="username" autocapitalize="none" spellcheck={false} required ref={(el) => setTimeout(() => el.focus())} /></label>
       <label class="ds-field"><span class="ds-label">비밀번호{fresh() ? ' (10자 이상)' : ''}</span><input class="ds-input" type="password" name="password" autocomplete={fresh() ? 'new-password' : 'current-password'} minlength={fresh() ? 10 : undefined} required /></label>
       <Show when={err()}><p role="alert">{err()}</p></Show><button class="ds-btn ds-btn--primary" disabled={busy()} aria-busy={busy()}>{fresh() ? '가입하기' : '로그인'}</button><Show when={me()?.mail && !fresh()}><button class="ds-btn ds-btn--ghost" type="button" onClick={() => { setErr(''); setLost('') }}>비밀번호를 잊었어요</button></Show></form>
@@ -34,7 +34,7 @@ function Fresh(p) {
   const act = async (to, body, said) => { setBusy(true); setErr(''); try { await login(to, body); if (said) say(said); p.done?.() } catch (r) { setErr(r.message); setBusy(false) } }
   const cancel = async () => { await api('social/cancel', {}).catch(() => {}); p.skip() }
   return <div class="login"><h1 class="ds-h1">{old() ? '쓰던 계정에 연결하기' : '처음 쓰는 소셜 계정이에요'}</h1>
-    <Show when={old()} fallback={<><p>{Name(f)} 계정 <b>{f.label}</b>에 연결된 GPS 계정이 없어요. 이미 GPS를 쓰고 있었다면 쓰던 계정에 연결해 주세요.</p><Show when={err()}><p role="alert">{err()}</p></Show>
+    <Show when={old()} fallback={<><p>{Name(f)} 계정 <b>{f.label}</b>에 연결된 인시핏 계정이 없어요. 이미 인시핏을 쓰고 있었다면 쓰던 계정에 연결해 주세요.</p><Show when={err()}><p role="alert">{err()}</p></Show>
       <div class="alt"><button class="ds-btn ds-btn--primary" disabled={busy()} onClick={() => { setErr(''); setOld(true) }}>쓰던 계정에 연결하기</button><button class="ds-btn" disabled={busy()} aria-busy={busy()} onClick={() => act('social/new', {})}>새로 시작하기</button></div></>}>
       <p>쓰던 계정으로 한 번 확인하면, 다음부터 {Name(f)}로 바로 들어와요.</p>
       <form class="alt" onSubmit={(e) => { e.preventDefault(); const v = new FormData(e.target); act('social/old', { login: v.get('login'), password: v.get('password') }, SAID.linked) }}><label class="ds-field"><span class="ds-label">이메일 또는 아이디</span><input class="ds-input" type="text" inputmode="email" name="login" autocomplete="username" autocapitalize="none" spellcheck={false} required ref={(el) => setTimeout(() => el.focus())} /></label>

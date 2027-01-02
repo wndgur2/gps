@@ -4,7 +4,7 @@ import { mkdirSync, writeFileSync, existsSync, readdirSync, unlinkSync, statSync
 import { join } from 'node:path'
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { EventEmitter } from 'node:events'
-import { TYPES, KINDS, STATUS, GPS, isGps, PTYPES, VKINDS } from '../shared/data.js'
+import { TYPES, KINDS, STATUS, isGps, PTYPES, VKINDS, fixed } from '../shared/data.js'
 import { addRow, due } from '../shared/ops.js'
 import { DATA, OWNER, userOf, users, pubOn, keepDaily } from './accounts.js'
 export { TYPES, KINDS, STATUS }
@@ -53,8 +53,9 @@ export const onRev = (f) => { const { events } = S(); events.on('rev', f); retur
 
 export const getRev = () => S().rev
 export const raw = (id) => S().items.get(id)
-export const all = () => [...S().items.values()].filter((x) => !x.deletedAt).sort((a, b) => a.order - b.order)
-export const get = (id) => { const x = raw(id); return x ? x.deletedAt ? undefined : x : id === 'gps' ? GPS : undefined }
+// 홈은 다른 항목을 보여 주는 화면이라 목록, 연결, 위젯에는 넣지 않는다
+export const all = () => [...S().items.values()].filter((x) => !x.deletedAt && x.id !== 'home').sort((a, b) => a.order - b.order)
+export const get = (id) => { const x = raw(id); return x && !x.deletedAt ? x : fixed(id) }
 export const ctx = { get, raw, every: () => [...S().items.values()], rows: (d) => all().filter((x) => d === 'gps' ? isGps(x) : x.parent === d && x.type !== 'db' && !x.sync), linked: (id) => { const x = raw(id); return x ? linked(x).map((y) => y.id) : [] }, newId: randomUUID }
 export const since = (r) => S().db.prepare('select json from items where rev>? order by rev').all(r).map((x) => JSON.parse(x.json))
 
@@ -95,7 +96,7 @@ function write(id, set, source, known) {
   // 완전히 지우면 내용과 이력을 모두 없애고, 다른 기기에 알릴 표시만 남긴다
   if (set.purged) { const x = { id, type: old?.type ?? 'page', title: '', blocks: [], links: [], days: [], order: 0, purged: true, deletedAt: old?.deletedAt ?? Date.now(), updatedAt: Date.now() }; S().db.prepare('delete from history where item=?').run(id); return keep(id, x) }
   if (!old && full()) throw new Error('저장 공간을 모두 썼습니다')
-  const next = old ? { ...old } : id === 'gps' ? { ...GPS } : { id, type: 'plan', title: '', status: 'todo', date: null, days: [], links: [], blocks: [], cover: null, accent: '#3c6e8f', order: Date.now(), createdAt: Date.now(), updatedAt: Date.now() }, before = {}
+  const next = old ? { ...old } : fixed(id) ? { ...fixed(id) } : { id, type: 'plan', title: '', status: 'todo', date: null, days: [], links: [], blocks: [], cover: null, accent: '#3c6e8f', order: Date.now(), createdAt: Date.now(), updatedAt: Date.now() }, before = {}
   for (let [k, v] of Object.entries(set)) {
     if (!OK[k]) continue
     if (v === null && k in EMPTY) v = EMPTY[k]

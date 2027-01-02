@@ -43,7 +43,7 @@ export function toHtml(blocks, x, all = blocks) {
       case 'toc': { let l = ''; each(all, (k) => { if (k.type === 'heading') l += `<li style="margin-left:${((k.props?.level ?? 1) - 1) * 1.2}em"><a href="#${esc(k.id)}">${esc(runs(k.content, x.name))}</a></li>` }); out += `<ul class="toc">${l}</ul>`; break }
       case 'synced': out += toHtml(x.sync?.(p.id) ?? [], x, all); break
       case 'database': out += x.table?.(p) ?? ''; break
-      case 'button': case 'breadcrumb': break
+      case 'button': case 'breadcrumb': case 'pages': break
       default: out += `<p${c}>${t || '<br>'}</p>` + (b.children?.length ? `<div class="in">${kids(b)}</div>` : '')
     }
   }

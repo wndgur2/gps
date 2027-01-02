@@ -10,7 +10,7 @@ const dev=async()=>{const c=await b.newContext({viewport:{width:1200,height:1500
 try{
  const {c,p}=await dev(); const K=k=>p.keyboard.press(k),T=t=>p.keyboard.type(t),W=n=>p.waitForTimeout(n)
  await W(700); ok('로그인하고 예시 올리기',db.list().length>10,db.list().length)
- await p.click('.home .ds-btn--primary'); await p.waitForSelector('.ProseMirror'); await T('시험 목표'); await K('Enter')
+ await p.click('.home .gal .new'); await p.waitForSelector('.doc:not(.home) .ProseMirror'); await T('시험 목표'); await K('Enter')
  await T('첫 문단');await K('Enter');await T('## 작은 제목');await K('Enter');await T('- 하나');await K('Enter');await K('Tab');await T('안쪽');await K('Enter');await K('Enter');await K('Enter');await T('1. 첫째');await K('Enter');await T('둘째');await K('Enter');await K('Enter');await T('[] 할 일');await K('Enter');await K('Enter');await T('" 인용');await K('Enter');await T('**굵게** 쓰고 `코드` 쓰기');await K('Enter')
  await T('/표');await W(80);ok('/ 메뉴가 뜬다',(await p.locator('.slash button').first().textContent())==='표',await p.locator('.slash').allTextContents());await K('Enter');await W(80);await T('칸1');await K('Tab');await T('칸2')
  ok('표 도구',await p.locator('.tool button').count()>=5); await p.click('.tool >> text=행 추가');

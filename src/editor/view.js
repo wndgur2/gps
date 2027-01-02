@@ -164,9 +164,15 @@ export function createEditor(host, { blocks, hint, onBlocks, onState, onKey, vie
   return view
 }
 // 블록을 딸린 것과 함께 위나 아래로 옮긴다
+// 열의 맨 위나 맨 아래에서 더 옮기면 열 밖으로 나간다
+function leap(state, dispatch, { holder, from, to }, by) {
+  if (holder.type !== N.column) return false
+  if (dispatch) { const $f = state.doc.resolve(from), d = $f.depth - 1, at = by < 0 ? $f.before(d) : $f.after(d), tr = state.tr.insert(at, state.doc.slice(from, to).content), k = tr.mapping.maps.length; cut(tr, tr.mapping.map(from), tr.mapping.map(to, -1)); dispatch(tr.setSelection(NodeSelection.create(tr.doc, tr.mapping.slice(k).map(at, -1))).scrollIntoView()) }
+  return true
+}
 export const move = (by) => (state, dispatch) => {
   const r = range(state); if (!r) return false; const { holder, start, from, to, list } = r, deep = Math.min(...list.map((l) => l.node.attrs.indent ?? 0)); let a = null, b = null
-  if (by < 0) { let i = list[0].i - 1; while (i > 0 && (holder.child(i).attrs.indent ?? 0) > deep) i--; if (i < 0) return false; a = start; for (let k = 0; k < i; k++) a += holder.child(k).nodeSize; b = from } else { let i = 0, p = start; while (p < to && i < holder.childCount) p += holder.child(i++).nodeSize; if (i >= holder.childCount) return false; a = to; b = to + tail(holder, i).size }
+  if (by < 0) { let i = list[0].i - 1; while (i > 0 && (holder.child(i).attrs.indent ?? 0) > deep) i--; if (i < 0) return leap(state, dispatch, r, by); a = start; for (let k = 0; k < i; k++) a += holder.child(k).nodeSize; b = from } else { let i = 0, p = start; while (p < to && i < holder.childCount) p += holder.child(i++).nodeSize; if (i >= holder.childCount) return leap(state, dispatch, r, by); a = to; b = to + tail(holder, i).size }
   if (dispatch) { const near = state.doc.slice(a, b).content, tr = by < 0 ? state.tr.insert(to, near).delete(a, b) : state.tr.delete(a, b).insert(from, near); dispatch(tr.scrollIntoView()) } return true
 }
 

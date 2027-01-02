@@ -2,12 +2,12 @@ import { createHash } from 'node:crypto'
 import express from 'express'
 import { knows, linkTo, signIn, signedIn, hold, held, isAsk, rand, sweep, page } from './auth.js'
 
-// 소셜 로그인. 열쇠(<이름>_ID, <이름>_SECRET)를 넣은 것만 켜진다. 번호와 이름, 이메일만 읽고 토큰은 저장하지 않는다.
+// 소셜 로그인. 열쇠(<이름>_ID, <이름>_SECRET)를 넣은 것만 켜진다. 번호와 이름, 이메일(네이버는 별명만)만 읽고 토큰은 저장하지 않는다.
 const text = (v) => typeof v === 'string' && v.trim() ? v.trim().slice(0, 100) : null
 const ALL = {
   google: { name: 'Google', auth: 'https://accounts.google.com/o/oauth2/v2/auth', token: 'https://oauth2.googleapis.com/token', me: 'https://openidconnect.googleapis.com/v1/userinfo', more: { scope: 'openid email profile', prompt: 'select_account' }, pkce: true, read: (v) => ({ sub: v.sub, name: v.name, mail: v.email }) },
   kakao: { name: '카카오', auth: 'https://kauth.kakao.com/oauth/authorize', token: 'https://kauth.kakao.com/oauth/token', me: 'https://kapi.kakao.com/v2/user/me', read: (v) => ({ sub: v.id, name: v.kakao_account?.profile?.nickname, mail: v.kakao_account?.email }) },
-  naver: { name: '네이버', auth: 'https://nid.naver.com/oauth2.0/authorize', token: 'https://nid.naver.com/oauth2.0/token', me: 'https://openapi.naver.com/v1/nid/me', read: ({ response: v }) => ({ sub: v?.id, name: v?.nickname ?? v?.name, mail: v?.email }) },
+  naver: { name: '네이버', auth: 'https://nid.naver.com/oauth2.0/authorize', token: 'https://nid.naver.com/oauth2.0/token', me: 'https://openapi.naver.com/v1/nid/me', read: ({ response: v }) => ({ sub: v?.id, name: v?.nickname }) /* 별명만 쓴다고 검수를 받는다 */ },
 }
 const key = (id, k) => process.env[`${id.toUpperCase()}_${k}`]?.trim()
 export const providers = () => Object.entries(ALL).filter(([id]) => key(id, 'ID') && key(id, 'SECRET')).map(([id, p]) => ({ id, name: p.name }))

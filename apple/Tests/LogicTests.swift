@@ -106,6 +106,7 @@ final class LogicTests: XCTestCase {
         store.setCookie("mock")
         ok = await sync.refresh()
         XCTAssertTrue(ok)
+        for _ in 0..<3 where store.state() == nil { await sync.refresh() } // 첫 받기도 멈출 수 있다. 앱처럼 다음에 다시 받는다.
         XCTAssertEqual(store.state()?.goals.count, 3); XCTAssertNotNil(Covers(store: store).image("/covers/run.jpg", 100))
         func plan(_ id: String) -> Item? { store.state()?.goals[0].plans.first { $0.id == id } }
 

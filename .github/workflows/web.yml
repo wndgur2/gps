@@ -29,7 +29,7 @@ jobs:
     environment: production
     concurrency: { group: deploy }
     steps:
-      # 이 키로는 서버의 deploy/ci.sh만 실행된다. 서버가 main을 직접 받아 빌드한다.
+      # 이 키로는 서버의 deploy/ci.sh만 실행된다. 서버가 검사를 통과한 커밋을 직접 받아 빌드한다.
       - name: 서버에 배포
         env:
           KEY: ${{ secrets.DEPLOY_KEY }}
@@ -39,7 +39,7 @@ jobs:
           LOGIN: ${{ secrets.DEPLOY_USER }}
         run: |
           umask 077; echo "$KEY" > key; echo "$KNOWN" > known
-          ssh -T -i key -p "${PORT:-22}" -o IdentitiesOnly=yes -o BatchMode=yes -o UserKnownHostsFile=known -o StrictHostKeyChecking=yes -o ConnectTimeout=20 -o ServerAliveInterval=30 "$LOGIN@$HOST"
+          ssh -T -i key -p "${PORT:-22}" -o IdentitiesOnly=yes -o BatchMode=yes -o UserKnownHostsFile=known -o StrictHostKeyChecking=yes -o ConnectTimeout=20 -o ServerAliveInterval=30 "$LOGIN@$HOST" "$GITHUB_SHA"
       - name: 공개 주소 확인
         env: { URL: '${{ secrets.DEPLOY_URL }}' }
         run: curl -fsS --retry 5 --retry-delay 3 --retry-all-errors --max-time 20 "$URL/healthz"

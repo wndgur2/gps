@@ -6,4 +6,4 @@ cd "$(dirname "$0")/.."
 [ -f .env.deploy ] && . ./.env.deploy
 : "${GPS_HOST:?GPS_HOST에 ssh 호스트를 적어 주세요}"
 tar cz --no-xattrs --exclude node_modules --exclude dist --exclude .claude --exclude .git --exclude '.env*' --exclude ./data --exclude ./android --exclude server/.call.mjs . | ssh "$GPS_HOST" 'set -e
-cd /opt/gps; exec 9>deploy.lock; flock -w 900 9; rm -rf src.new; mkdir src.new; tar xz -C src.new; bash src.new/deploy/server.sh </dev/null'
+cd /opt/gps; exec 9>deploy.lock; flock -w 900 9; rm -rf src.new deployed; mkdir src.new; tar xz -C src.new; bash src.new/deploy/server.sh </dev/null'

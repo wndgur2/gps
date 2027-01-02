@@ -60,7 +60,7 @@ export function social(origin) {
     let who; try { who = await whoIs(f.id, f, q.query.code, state) } catch (e) { console.error('소셜 로그인 실패', e.message); return home(s, 'fail') }
     if (!f.app) return finish(q, s, who, f)
     const c = rand(); passes.set(c, { who, app: f.app, link: f.link, with: f.with, by: f.by, ask: f.ask, expires: Date.now() + 3e5 }); sweep(passes)
-    const to = 'gps://login?code=' + c; s.send(page(`<meta http-equiv="refresh" content="0;url=${to}"><h1>GPS 앱으로 돌아가세요</h1><p>앱이 저절로 열리지 않으면 아래를 누르세요.</p><a class="b" href="${to}">GPS 앱 열기</a>`))
+    const to = 'gps://login?code=' + c; s.send(page(`<meta http-equiv="refresh" content="0;url=${to}"><h1>인시핏 앱으로 돌아가세요</h1><p>앱이 저절로 열리지 않으면 아래를 누르세요.</p><a class="b" href="${to}">인시핏 앱 열기</a>`))
   })
   return r
 }

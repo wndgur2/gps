@@ -69,7 +69,7 @@ const findBlock = (x, i) => { let r; each(x.blocks, (b) => { if (b.id === i) r =
 const token = () => randomBytes(18).toString('base64url')
 
 export function mcp() {
-  const s = new McpServer({ name: 'gps', title: 'GPS', version: '2.0.0' }, { instructions: `사용자 한 사람의 목표(Goal), 계획(Plan), 시스템(System), 고민과 노션 같은 페이지, 데이터베이스를 담은 개인 기록입니다. 앱에서 할 수 있는 일은 모두 이 도구로 할 수 있습니다.
+  const s = new McpServer({ name: 'gps', title: '인시핏', version: '2.0.0' }, { instructions: `사용자 한 사람의 목표(Goal), 계획(Plan), 시스템(System), 고민과 노션 같은 페이지, 데이터베이스를 담은 개인 기록입니다. 앱에서 할 수 있는 일은 모두 이 도구로 할 수 있습니다.
 - 목표를 이야기할 때는 먼저 get_item으로 그 목표를 읽으세요. 목표를 세운 이유와 느낌, 계획, 시스템, 고민이 함께 나옵니다.
 - 글은 사용자의 것입니다. 요청받지 않았으면 다듬거나 요약해 바꾸지 말고, 덧붙일 때는 append_body, 일부만 고칠 때는 edit_blocks를 쓰세요.
 - 목표, 계획, 시스템, 고민은 id가 gps인 데이터베이스에 있습니다. 속성과 보기를 더할 수도 있습니다.

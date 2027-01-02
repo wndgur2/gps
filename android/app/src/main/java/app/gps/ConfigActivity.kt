@@ -50,7 +50,7 @@ class ConfigActivity : Activity() {
             val q = find.text.toString().trim(); rows = all.filter { q.isEmpty() || it.title.contains(q, true) }
         }
         note.visibility = if (none || rows.isEmpty()) View.VISIBLE else View.GONE
-        findViewById<TextView>(R.id.msg).text = when { Store.server == null -> "GPS를 열어 서버 주소를 먼저 정해 주세요"; Store.signedOut -> getString(R.string.sign_in); s == null -> getString(R.string.loading); find.text.isNotEmpty() -> "찾는 페이지가 없어요"; page -> "아직 페이지가 없어요"; else -> "아직 목표가 없어요" }
+        findViewById<TextView>(R.id.msg).text = when { Store.server == null -> "인시핏을 열어 서버 주소를 먼저 정해 주세요"; Store.signedOut -> getString(R.string.sign_in); s == null -> getString(R.string.loading); find.text.isNotEmpty() -> "찾는 페이지가 없어요"; page -> "아직 페이지가 없어요"; else -> "아직 목표가 없어요" }
         val now = Widgets.pref(wid, if (page) "page" else "goal"); val px = (36 * resources.displayMetrics.density).toInt()
         findViewById<ListView>(R.id.list).adapter = object : BaseAdapter() {
             override fun getCount() = rows.size

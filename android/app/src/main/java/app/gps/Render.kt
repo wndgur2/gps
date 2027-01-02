@@ -29,7 +29,7 @@ class Render(private val c: Context, private val kind: Kind, private val id: Int
     private lateinit var s: State
 
     fun build(): RV {
-        if (Store.server == null) return message("GPS를 열어 서버 주소를 알려 주세요", Links.open(c, ""))
+        if (Store.server == null) return message("인시핏을 열어 서버 주소를 알려 주세요", Links.open(c, ""))
         if (Store.signedOut) return message(c.getString(R.string.sign_in), Links.open(c, ""))
         if (kind == Kind.ADD) return add()
         s = Store.state() ?: return message(c.getString(R.string.loading), Links.open(c, ""))

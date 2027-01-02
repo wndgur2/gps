@@ -22,7 +22,7 @@ export async function exportZip(ids, f, title) {
   for (const i of ids) await walk(peek(i), ''); for (const u of urls) try { const r = await fetch(u); if (r.ok) put(u.slice(1), new Uint8Array(await r.arrayBuffer())) } catch { }
   save(clean(title) + '.zip', zipSync(out, { level: 6 }), 'application/zip')
 }
-export const everything = () => exportZip([...(ctx.raw('home') ? ['home'] : []), ...items().filter((x) => !x.parent || !peek(x.parent)).map((x) => x.id)], 'md', 'GPS 전체')
+export const everything = () => exportZip([...(ctx.raw('home') ? ['home'] : []), ...items().filter((x) => !x.parent || !peek(x.parent)).map((x) => x.id)], 'md', '인시핏 전체')
 export async function print(id) { const f = document.createElement('iframe'); f.style.cssText = 'position:fixed;width:0;height:0;border:0'; f.srcdoc = await html(peek(id)); document.body.append(f); f.onload = async () => { await Promise.all([...f.contentDocument.images].map((i) => i.decode().catch(() => { }))); f.contentWindow.onafterprint = () => f.remove(); f.contentWindow.print() } }
 
 const fromHtml = (h) => { const d = new DOMParser().parseFromString(h, 'text/html'); d.querySelectorAll('script,style,head').forEach((e) => e.remove()); const t = d.querySelector('h1'), title = t?.textContent.trim(); if (t) t.remove(); return { title, blocks: fresh(toBlocks(Parser.fromSchema(schema).parse(d.body))) } }

@@ -1,6 +1,7 @@
 import { createSignal, createMemo, createEffect, onCleanup, For, Show, Switch, Match, lazy } from 'solid-js'
 import { render } from 'solid-js/web'
 import './style.css'
+import './hscroll.js'
 import { load, items, status, create, update, find, peek, related, opening, text, name, rawOf, restore, trashed, pathOf, ctx, isGps, TYPES } from './store'
 import { I, ic, IconBtn, Cover, Mark, Seg, Toasts, Pops, Confirm, say, use, menu, copyText, closePops, setTheme } from './ui'
 import { logout, onState, getState } from './sync'

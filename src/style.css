@@ -217,3 +217,18 @@ path[d^='M6 12h.01']{stroke-width:2.9}.doc>.sheet:first-child{padding-top:var(--
 .touch .vtabs.bare>.icon:not(:nth-last-child(2)){display:none!important}
 [data-t=column] .lst{container-type:inline-size}@container (max-width:36rem){:is(.lst,.lr)>button:not(.btn,.tick){flex-wrap:wrap;gap:0 var(--ds-space-3);padding-block:var(--ds-space-2)}.lst b{flex:1 0 calc(100% - 2rem);max-width:calc(100% - 2rem)}.lst .pvs{max-width:none;flex-basis:100%;justify-content:flex-start;flex-wrap:wrap;padding-left:2rem}.lst .pvs:empty{display:none}}
 .lst .lr b{max-width:100%}.lst .lr .pvs{padding-left:0}.home .title+.note{margin-top:var(--ds-space-2)}
+/* 가로 스크롤. 옆으로 넘치는 곳은 모두 여기에 적는다. --hs 1은 내용, 2는 탭과 도구 줄(막대 없이 휠로). 막대는 hscroll.js가 그린다 */
+@property --hs{syntax:'<integer>';inherits:false;initial-value:0}@property --hl{syntax:'<length>';inherits:false;initial-value:0px}@property --hr{syntax:'<length>';inherits:false;initial-value:0px}
+:is(.scroll,.board,.tl,.mm,.ProseMirror table[data-t],.ProseMirror pre){--hs:1}:is(.tabs2,.kinds,.tool,.mtool){--hs:2}
+:is(.scroll,.board,.tl,.mm,.ProseMirror table[data-t],.ProseMirror pre,.tabs2,.kinds,.tool,.mtool){overscroll-behavior-x:contain}
+:is(.scroll,.board,.mm,.ProseMirror table[data-t],.ProseMirror pre,.tabs2,.kinds,.tool,.mtool){scrollbar-width:none}
+:is(.scroll,.board,.mm,.ProseMirror table[data-t],.ProseMirror pre,.tabs2,.kinds,.tool,.mtool)::-webkit-scrollbar{display:none}
+.scroll{padding-bottom:var(--ds-space-3)}
+/* 타임라인은 위아래로도 밀리므로 세로 막대만 남긴다 */
+@media(hover:hover){.tl::-webkit-scrollbar{width:10px;height:0}.tl::-webkit-scrollbar-thumb{border:3px solid transparent;border-radius:5px;background:color-mix(in srgb,var(--ds-ink) 32%,transparent) content-box}}@media(hover:none){.tl{scrollbar-width:none}.tl::-webkit-scrollbar{display:none}}
+/* 더 있는 쪽 가장자리를 흐린다. 넘치지 않으면 걸리지 않는다. 1ms를 빼면 빌드가 0s로 바꿔 시작부터 끝 상태가 된다 */
+@supports (animation-timeline:scroll()){:is(.scroll,.board,.ProseMirror table[data-t],.tabs2,.kinds){mask-image:linear-gradient(90deg,transparent,#000 var(--hl),#000 calc(100% - var(--hr)),transparent);animation:hleft 1ms linear both,hright 1ms linear both;animation-timeline:scroll(self inline);animation-range:0 2rem,calc(100% - 2rem) 100%}}
+@keyframes hleft{from{--hl:0px}to{--hl:2rem}}@keyframes hright{from{--hr:2rem}to{--hr:0px}}
+.hbar{position:fixed;height:12px;opacity:0;visibility:hidden;touch-action:none;user-select:none;cursor:default;transition:opacity var(--ds-dur-2) var(--ds-ease),visibility 0s var(--ds-dur-2)}.hbar.on{opacity:1;visibility:visible;transition-delay:0s}
+.hbar i{position:absolute;left:0;top:0;bottom:0}.hbar i::after{content:'';position:absolute;inset:auto 2px 2px;height:4px;border-radius:4px;background:var(--ds-ink);opacity:.32;transition:height var(--ds-dur-1) var(--ds-ease),opacity var(--ds-dur-1) var(--ds-ease)}
+.hbar:is(:hover,.drag) i::after{opacity:.55;height:8px}@media(hover:none){.hbar{pointer-events:none}}

@@ -13,7 +13,7 @@ const item = (t, parse, attrs, draw) => ({ content: 'inline*', group: 'block', a
 const tables = tableNodes({ tableGroup: 'block', cellContent: 'inline*', cellAttributes: {} })
 const li = (tag) => ({ tag: 'li', getAttrs: (el) => el.parentElement?.tagName === tag && !el.querySelector(':scope > input[type=checkbox]') ? { indent: depth(el) } : false })
 // 글이 없는 블록. 값은 모두 extra에 둔다.
-export const ATOMS = ['video', 'audio', 'file', 'bookmark', 'embed', 'math', 'toc', 'breadcrumb', 'page', 'database', 'synced', 'button']
+export const ATOMS = ['video', 'audio', 'file', 'bookmark', 'embed', 'math', 'toc', 'breadcrumb', 'page', 'database', 'synced', 'button', 'pages']
 const atom = (t) => ({ group: 'block', atom: true, draggable: false, attrs: base, parseDOM: [own(t)], toDOM: (n) => ['div', dom(n)] })
 export const schema = new Schema({
   nodes: {

@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { toMd, fromMd } from '../shared/md.js'
 import { evaluate } from '../shared/formula.js'
-import { query, grouped, defaults, nextUid } from '../shared/data.js'
+import { query, grouped, defaults, nextUid, GPS, HOME, SECTIONS, section, blockViews } from '../shared/data.js'
 import { duplicate, untrash, addRow, fromTable } from '../shared/ops.js'
 import { csv, parseCsv } from '../shared/blocks.js'
 let n = 0; const ok = (t, f) => { f(); n++; console.log('통과', t) }
@@ -26,4 +26,11 @@ ok('함께 지워진 것 중 하나만 되살려도 그 아래가 따라온다',
 ok('템플릿의 상태를 따르고, 없으면 유형에 맞춘다', () => { const g = { id: 'gps', type: 'db', schema: [] }, t = mk([{ id: 't', type: 'plan', tpl: true, status: 'paused' }]), st = (o) => addRow(g, t, o)[0].set.status; assert.equal(st({ tpl: 't' }), 'paused'); assert.equal(st({ tpl: 't', set: { status: 'done' } }), 'done'); assert.equal(st({ tpl: 't', set: { type: 'goal' } }), 'doing'); assert.equal(st({ set: { type: 'goal' } }), 'doing'); assert.equal(st({}), 'todo') })
 ok('표 읽기: 전화번호의 0, 시각, 없는 날짜를 지킨다', () => { const r = fromTable('t', [['이름', '전화', '금액', '날', '시각', '틀린 날'], ['a', '01012345678', '1,200', '2027. 1. 5.', '2027-01-02 09:30', '2027-13-45']], c); assert.deepEqual(r[0].set.schema.map((p) => p.type), ['text', 'number', 'date', 'date', 'text']); assert.deepEqual(r[1].set.props, { p1: '01012345678', p2: 1200, p3: { s: '2027-01-05' }, p4: { s: '2027-01-02T09:30' }, p5: '2027-13-45' }) })
 ok('내보낸 CSV를 다시 읽으면 그대로다', () => { const r = [['=1+1', '-5', '+82', '@x', "'=1", "''-x", "'글", '가,"나"\n다']]; assert.deepEqual(parseCsv(csv(r)), r) })
+ok('모아 보기: 오늘은 날짜가 오늘이거나 오늘 요일에 반복하는 것, 다가오는 계획은 내일부터', () => {
+  const at = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }, w = new Date().getDay(), X = (id, type, o) => ({ id, type, title: id, status: 'todo', date: null, ...o })
+  const c = mk([X('오늘', 'plan', { date: at(0) }), X('내일', 'plan', { date: at(1) }), X('지난 것', 'plan', { date: at(-1) }), X('오늘 반복', 'system', { status: 'doing', days: [w] }), X('쉬는 반복', 'system', { status: 'paused', days: [w] }), X('내일 반복', 'system', { status: 'doing', days: [(w + 1) % 7] })]); c.rows = () => c.every()
+  const V = (k) => blockViews(section(k).props)[0], ids = (k) => query(GPS, V(k), c).map((x) => x.id); assert.deepEqual(ids('today'), ['오늘', '오늘 반복']); assert.deepEqual(ids('soon'), ['내일'])
+  assert.equal(defaults(GPS, V('today'), c).date, at(0)); const s = defaults(GPS, V('soon'), c); assert.deepEqual([s.type, s.date], ['plan', at(1)]); assert.equal(defaults(GPS, V('goals'), c).type, 'goal')
+  const blocks = Object.keys(SECTIONS).map((k) => ({ id: 'b', children: [], ...section(k) })); assert.deepEqual(bare(fromMd(toMd(blocks, () => ''))), bare(blocks)); assert.ok(toMd(HOME.blocks, () => '').includes('gps:columns'))
+})
 console.log(`${n}개 모두 통과`)

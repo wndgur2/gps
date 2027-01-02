@@ -7,7 +7,7 @@ const md = new Marked({ gfm: true, breaks: true, extensions: [mark('boldKo', 'st
 // 블록과 Markdown 사이를 오간다.
 // 항목 언급 [제목](gps:항목id), 날짜 [2027-01-05T09:00](gps:date?r=10), 수식 [x^2](gps:math), 토글은 글 앞에 ▸, 콜아웃은 > [!💡] 글,
 // 밑줄과 색은 <u>, <span color="red" background="blue">. 그 밖의 블록은 ```gps:이름 코드 블록에 JSON으로 적는다.
-export const ATOMS = new Set(['video', 'audio', 'file', 'bookmark', 'embed', 'math', 'toc', 'breadcrumb', 'page', 'database', 'synced', 'button'])
+export const ATOMS = new Set(['video', 'audio', 'file', 'bookmark', 'embed', 'math', 'toc', 'breadcrumb', 'page', 'database', 'synced', 'button', 'pages'])
 // 글자 그대로의 기호가 Markdown으로 읽히지 않게 막는다. 주소는 건드리지 않는다.
 const esc = (t) => t.split(/(https?:\/\/\S+)/).map((s, i) => i % 2 ? s : s.replace(/\\(?=[!-/:-@[-`{-~]|\n|$)/g, '\\\\').replace(/[*`]/g, '\\$&').replace(/(?<![\p{L}\p{N}])_|_(?![\p{L}\p{N}])/gu, '\\_').replace(/~(?=~|$)|(?<=~|^)~/g, '\\~').replace(/\[(?=[^\]]*\]\()/g, '\\[').replace(/<(?=\/?(?:u|span|br)\b)/g, '\\<').replace(/&(?=(?:amp|lt|gt|quot|#39);)/g, '\\&')).join('')
 // 줄 첫머리에 있으면 제목, 목록, 인용, 구분선, 표로 읽히는 것

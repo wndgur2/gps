@@ -3,7 +3,7 @@ import { createStore, setMany, values, clear } from 'idb-keyval'
 import * as net from './sync'
 import { textOf } from '../shared/blocks.js'
 
-import { TYPES, KINDS, STATUS, DAYS, GPS, isGps, read, propsOf, dbIdOf } from '../shared/data.js'
+import { TYPES, KINDS, STATUS, DAYS, GPS, HOME, fixed, isGps, read, propsOf, dbIdOf } from '../shared/data.js'
 import * as ops from '../shared/ops.js'
 export { TYPES, KINDS, STATUS, DAYS, isGps }
 export const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
@@ -21,8 +21,8 @@ net.onState(() => setNet(net.getState()))
 export const status = () => saving() === 'saved' && netState() !== 'local' ? netState() : saving()
 export const wordsChanged = words
 const cell = (id) => { let c = cells.get(id); if (!c) cells.set(id, c = createSignal(map.get(id))); return c }
-export const find = (id) => { if (!id) return; const x = cell(id)[0](); return x ? x.deletedAt ? undefined : x : id === 'gps' ? GPS : undefined }
-export const peek = (id) => { const x = map.get(id); return x ? x.deletedAt ? undefined : x : id === 'gps' ? GPS : undefined }
+export const find = (id) => { if (!id) return; const x = cell(id)[0](); return x && !x.deletedAt ? x : fixed(id) }
+export const peek = (id) => { const x = map.get(id); return x && !x.deletedAt ? x : fixed(id) }
 export const rawOf = (id) => map.get(id)
 
 const LIGHT = new Set(['title', 'blocks', 'cover', 'accent', 'updatedAt', 'sample', 'icon', 'font', 'small', 'wide', 'locked', 'comments', 'pub', 'every']), NET = new Set(['type', 'links', 'parent', 'order', 'deletedAt', 'tpl', 'sync'])
@@ -32,7 +32,7 @@ function place(x) {
   if (heavy) bump(); if (web || (x.blocks !== old.blocks && !sameSet(mentions(x.blocks), mentions(old.blocks)))) bumpNet(); if (!old || x.title !== old.title || x.blocks !== old.blocks) say()
 }
 let timer
-const put = (x) => { net.track(map.get(x.id), x); place(x); dirty.add(x.id); setSaving('saving'); clearTimeout(timer); timer = setTimeout(flush, 250) }
+const put = (x) => { net.track(map.get(x.id) ?? (x.id === 'home' ? HOME : undefined), x); place(x); dirty.add(x.id); setSaving('saving'); clearTimeout(timer); timer = setTimeout(flush, 250) }
 export async function flush() {
   clearTimeout(timer); if (!dirty.size) return
   const ids = [...dirty]; dirty.clear()
@@ -42,10 +42,10 @@ addEventListener('visibilitychange', () => document.hidden && flush()); addEvent
 
 const make = (x) => ({ id: crypto.randomUUID(), type: 'plan', title: '', status: 'todo', date: null, days: [], links: [], blocks: [], cover: null, accent: '#386f3b', order: Date.now(), createdAt: Date.now(), updatedAt: Date.now(), ...x })
 export function create(p) { const x = make(p); batch(() => put(x)); return x }
-export function update(id, p) { const x = map.get(id) ?? (id === 'gps' ? GPS : null); if (x) batch(() => put({ ...x, ...p, updatedAt: Date.now() })) }
+export function update(id, p) { const x = map.get(id) ?? fixed(id); if (x) batch(() => put({ ...x, ...p, updatedAt: Date.now() })) }
 // shared/ops.js가 돌려준 바꿀 것들을 한 번에 적용한다
-export const commit = (ch) => batch(() => ch.forEach(({ id, set }) => { const x = map.get(id); set.purged ? put({ id, type: x.type, title: '', blocks: [], links: [], days: [], order: 0, purged: true, deletedAt: x.deletedAt, updatedAt: Date.now() }) : put(x || id === 'gps' ? { ...(x ?? GPS), ...set, ...(!('deletedAt' in set) && { updatedAt: Date.now() }) } : make({ id, ...set })) }))
-export const remove = (ids) => commit(ops.trash(ids.filter((i) => i !== 'gps'), ctx))
+export const commit = (ch) => batch(() => ch.forEach(({ id, set }) => { const x = map.get(id); set.purged ? put({ id, type: x.type, title: '', blocks: [], links: [], days: [], order: 0, purged: true, deletedAt: x.deletedAt, updatedAt: Date.now() }) : put(x || fixed(id) ? { ...(x ?? fixed(id)), ...set, ...(!('deletedAt' in set) && { updatedAt: Date.now() }) } : make({ id, ...set })) }))
+export const remove = (ids) => commit(ops.trash(ids.filter((i) => !fixed(i)), ctx))
 export const restore = (ids) => batch(() => ids.forEach((i) => map.get(i)?.deletedAt && commit(ops.untrash(i, ctx))))
 export const destroy = (ids) => commit(ops.purge(ids, ctx))
 export const toggleLink = (a, b) => batch(() => {
@@ -61,7 +61,7 @@ function walk(v, out) { if (Array.isArray(v)) v.forEach((w) => walk(w, out)); el
 export function mentions(blocks) { let s = perDoc.get(blocks ??= NONE); if (!s) { s = new Set(); for (const b of blocks) { let m = perBlock.get(b); if (!m) perBlock.set(b, m = walk(b, [])); for (const i of m) s.add(i) } perDoc.set(blocks, s) } return s }
 
 // items: 순서, 유형, 속성, 연결이 바뀔 때만 새로 만든다. 제목과 글은 find(id)로 읽는다. GPS 데이터베이스는 들어 있지 않다.
-const shownItem = (x) => !x.deletedAt && !x.tpl && !x.sync && x.id !== 'gps'
+const shownItem = (x) => !x.deletedAt && !x.tpl && !x.sync && !fixed(x.id)
 export const [items, graph, tree, groups, trashed] = createRoot(() => {
   const items = createMemo(() => { shape(); return [...map.values()].filter(shownItem).sort((a, b) => a.order - b.order) })
   const graph = createMemo(() => {
@@ -73,11 +73,15 @@ export const [items, graph, tree, groups, trashed] = createRoot(() => {
     return { linked, said, edges: [...edges.values()], rank: new Map(list.map((x, i) => [x.id, i])), type: new Map(list.map((x) => [x.id, x.type])), list }
   })
   // 페이지 나무: 부모 id → 자식 id들
-  const tree = createMemo(() => { const g = graph(), out = new Map(); for (const x of g.list) if (!isGps(x)) { const k = x.parent && map.get(x.parent) && !map.get(x.parent).deletedAt ? x.parent : ''; out.has(k) ? out.get(k).push(x.id) : out.set(k, [x.id]) } return out })
+  const tree = createMemo(() => { const g = graph(), out = new Map(); for (const x of g.list) if (!isGps(x)) { const k = x.parent && !fixed(x.parent) && map.get(x.parent) && !map.get(x.parent).deletedAt ? x.parent : ''; out.has(k) ? out.get(k).push(x.id) : out.set(k, [x.id]) } return out })
   const groups = createMemo(() => { shape(); const out = new Map(); for (const x of [...map.values()].sort((a, b) => a.order - b.order)) { if (x.deletedAt || x.sync) continue; const k = isGps(x) ? 'gps' : x.parent; if (!k || x.type === 'db') continue; out.has(k) ? out.get(k).push(x.id) : out.set(k, [x.id]) } return out })
   const trashed = createMemo(() => { net2(); return [...map.values()].filter((x) => x.deletedAt && !x.purged && !x.sync).sort((a, b) => b.deletedAt - a.deletedAt).map((x) => x.id) })
   return [items, graph, tree, groups, trashed]
 })
+// 오늘 날짜. 자정이 지나거나 다시 보면 '오늘'로 거른 보기가 따라 바뀐다.
+const [today, setToday] = createSignal(iso(new Date())), tick = () => setToday(iso(new Date()))
+export { today }
+setInterval(tick, 30000); addEventListener('visibilitychange', tick)
 // 공용 모듈에 넘기는 것. 읽은 것이 바뀌면 화면도 따라 바뀐다.
 export const ctx = { get: find, raw: (id) => map.get(id), every: () => [...map.values()], rows: (d) => (groups().get(d) ?? []).map((i) => map.get(i)).filter((x) => x && !x.deletedAt), linked: (id) => [...graph().linked.get(id) ?? []].filter((i) => map.get(i) && !map.get(i).deletedAt), newId: () => crypto.randomUUID() }
 export const dbOf = (x) => dbIdOf(x, ctx)

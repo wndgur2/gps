@@ -20,6 +20,7 @@ const find = async (f, n = 12) => { for (let i = 0; i < n; i++) { const e = ui()
 const tap = async (f) => { const e = await find(f); sh(`input tap ${e.x} ${e.y}`); await W(600) }, until = async (f, n = 20) => { for (let i = 0; i < n; i++) { if (await f()) return true; await W(500) } return false }
 const show = (spec) => sh(`am start -n app.gps.host/.HostActivity --es show '${spec}'`), widgetId = (n) => adb('logcat', '-d', '-s', 'GPSHost:I').trim().split('\n').map((l) => new RegExp(`: ${n} (\\d+)`).exec(l)?.[1]).filter(Boolean).at(-1)
 
+sh('settings put global hide_error_dialogs 1'); { const e = ui().find((x) => x.id === 'android:id/aerr_wait'); if (e) sh(`input tap ${e.x} ${e.y}`) }
 adb('reverse', `tcp:${Q}`, `tcp:${Q}`); sh('pm grant app.gps android.permission.POST_NOTIFICATIONS'); sh('appwidget grantbind --package app.gps.host --user 0'); sh('cmd uimode night no'); adb('logcat', '-c')
 console.log('기기', sh('getprop ro.build.version.release').trim(), sh('dumpsys webviewupdate').match(/Current WebView package[^\n]*/)?.[0])
 const [dev] = await _android.devices(); let p

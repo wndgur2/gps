@@ -26,8 +26,11 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_6
+          cores: 4
+          ram-size: 4096M
           disable-animations: true
           script: adb install -r android/app/build/outputs/apk/debug/app-debug.apk && adb install -r android/host/build/outputs/apk/debug/host-debug.apk && node --no-warnings test/emulator.mjs
       - if: always()
-        uses: actions/upload-artifact@v5
-        with: { name: shots, path: /tmp/emu }
+        run: |
+          which convert || sudo apt-get install -yq imagemagick > /dev/null
+          cd /tmp/emu && for f in *.png; do convert "$f" -resize 420x -quality 55 /tmp/o.jpg && echo "IMG|$f|$(base64 -w0 /tmp/o.jpg)"; done

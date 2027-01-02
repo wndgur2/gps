@@ -6,6 +6,7 @@ import { TYPES, blockViews, isGps, nameOf, propOf, propsOf, query, read, show, r
 import { textOf, each, toHtml, pageHtml, esc } from '../shared/blocks.js'
 import { family, addRow, setValues } from '../shared/ops.js'
 import { fromMd } from '../shared/md.js'
+import { BASE, PLAIN, tones } from '../shared/theme.js'
 const title = (id) => nameOf(get(id)), put = (ch, src = 'app') => save(ch.map((c) => ({ ...c, set: { ...c.set, updatedAt: Date.now() } })), src)
 
 // 위젯이 그릴 것만 모아 준다
@@ -16,7 +17,8 @@ export function widget(on) {
   const list = all().filter((x) => !x.tpl && !x.sync), gps = list.filter(isGps), near = new Map(gps.map((x) => [x.id, linked(x).filter(isGps)])), d0 = new Date(on + 'T00:00:00Z'), a = new Date(Date.UTC(d0.getUTCFullYear(), d0.getUTCMonth(), -6)), b = new Date(Date.UTC(d0.getUTCFullYear(), d0.getUTCMonth() + 1, 14)), days = {}
   const dated = gps.filter((x) => x.date || x.days?.length); for (const d = a; d <= b; d.setUTCDate(d.getUTCDate() + 1)) { const k = d.toISOString().slice(0, 10), l = dated.filter((x) => isOn(x, k)).slice(0, 20).map(mini); if (l.length) days[k] = l }
   const ref = (x) => ({ id: x.id, title: nameOf(x), icon: x.icon ?? null, type: x.type, cover: x.cover ?? null }), of = (g, t) => near.get(g.id).filter((y) => y.type === t)
-  return { rev: getRev(), goals: gps.filter((x) => x.type === 'goal').map((g) => ({ id: g.id, title: nameOf(g), icon: g.icon ?? null, cover: g.cover ?? null, accent: g.accent, status: g.status, date: g.date ?? null, why: first(g), plans: of(g, 'plan').map((p) => ({ id: p.id, title: nameOf(p), status: p.status, date: p.date ?? null })), systems: of(g, 'system').map((p) => ({ id: p.id, title: nameOf(p), status: p.status, days: p.days, date: p.date ?? null })), worries: of(g, 'worry').map((p) => ({ id: p.id, title: nameOf(p) })) })),
+  const c = raw('theme')?.accent ?? BASE, mine = c !== BASE, t = mine && tones(c) // 고른 색이 있을 때만 준다. 없으면 위젯이 원래 색을 쓴다
+  return { rev: getRev(), ...(mine && { theme: { accent: t.accent, on: t['on-accent'] } }), goals: gps.filter((x) => x.type === 'goal').map((g) => ({ id: g.id, title: nameOf(g), icon: g.icon ?? null, cover: g.cover ?? null, accent: mine && PLAIN.includes(g.accent) ? c : g.accent, status: g.status, date: g.date ?? null, why: first(g), plans: of(g, 'plan').map((p) => ({ id: p.id, title: nameOf(p), status: p.status, date: p.date ?? null })), systems: of(g, 'system').map((p) => ({ id: p.id, title: nameOf(p), status: p.status, days: p.days, date: p.date ?? null })), worries: of(g, 'worry').map((p) => ({ id: p.id, title: nameOf(p) })) })),
     today: gps.filter((x) => isOn(x, on)).map((x) => ({ ...mini(x), date: x.date ?? null, goals: near.get(x.id).filter((y) => y.type === 'goal').map((y) => y.id) })), days, favorites: list.filter((x) => typeof x.fav === 'number').sort((x, y) => x.fav - y.fav).slice(0, 50).map(ref), recent: [...list].sort((x, y) => y.updatedAt - x.updatedAt).slice(0, 12).map(ref), pages: list.filter((x) => x.type !== 'db').slice(0, 200).map((x) => ({ id: x.id, title: nameOf(x), icon: x.icon ?? null })), reminders: [...list, get('home')].flatMap((x) => reminders(x, ctx)).filter((r) => r.at.slice(0, 10) >= on).sort((x, y) => x.at < y.at ? -1 : 1).slice(0, 100) }
 }
 const KIND = { bulletListItem: 'bullet', numberedListItem: 'number', checkListItem: 'check', quote: 'quote', codeBlock: 'code', toggleListItem: 'bullet' }

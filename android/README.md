@@ -19,6 +19,7 @@ adb install -r app/build/outputs/apk/release/app-release.apk
 
 - `gpsServer`는 앱이 열 주소입니다. 빼면 처음 열 때 묻습니다. 저장소에는 적지 않습니다.
 - `gpsVersionCode`는 새로 배포할 때마다 올립니다. 웹과 Play 스토어가 같은 번호를 이어서 씁니다.
+- 위젯의 테마 색은 Android 12부터 적용됩니다. 그 아래에서는 초록으로 남습니다.
 - 서명 키는 `~/.incipit/release.jks`, 비밀번호는 `~/.gradle/gradle.properties`에 있습니다. 잃으면 웹에서 받은 앱을 업데이트할 수 없으니 둘 다 따로 보관합니다. 키가 없으면 디버그 키로 서명되며, 그런 APK는 나눠 주지 않습니다.
 - Play Console에서는 첫 출시 전에 앱 서명 키를 이 키로 바꿉니다. Google이 만든 키를 쓰면 웹에서 받은 앱과 서로 업데이트되지 않습니다.
 - 패키지 이름이 `app.gps`인 예전 앱은 따로 깔리므로 지웁니다. 둘 다 있으면 소셜 로그인이 예전 앱으로 돌아갈 수 있습니다.

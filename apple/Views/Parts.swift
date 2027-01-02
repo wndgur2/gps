@@ -29,7 +29,7 @@ struct Card<Content: View, Back: View>: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .widgetURL(entry.phase == .ready ? url : Route.open("").url)
+        .widgetURL(entry.phase == .ready ? url : Route.open("").url).environment(\.theme, entry.state.theme)
         if shot { inside.padding(16).background { back() } } else { inside.containerBackground(for: .widget) { back() } }
     }
 }

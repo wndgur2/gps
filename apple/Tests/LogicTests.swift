@@ -1,3 +1,4 @@
+import SwiftUI
 import XCTest
 
 final class LogicTests: XCTestCase {
@@ -26,6 +27,19 @@ final class LogicTests: XCTestCase {
         let s = state([.status("p3", "done"), .create(type: "plan", title: "새 계획", link: "g1", date: "2027-01-13")])
         XCTAssertEqual(s.goal("g1")!.next.map(\.title), ["봄 10km 대회 나가기", "새 계획"])
         XCTAssertEqual(s.today("2027-01-13").last?.title, "새 계획"); XCTAssertTrue(s.days["2027-01-16"]!.contains { $0.id == "p3" && $0.done })
+    }
+    func testTheme() throws {
+        // 고르지 않은 계정과 옛 서버의 답에는 theme 칸이 없다
+        let plain = try JSONDecoder().decode(Feed.self, from: Data(#"{"goals":[]}"#.utf8)); XCTAssertNil(GPSState(feed: plain, fetchedOn: "").theme)
+        let feed = try JSONDecoder().decode(Feed.self, from: Data(##"{"goals":[],"theme":{"accent":["#2f66a8","#7db0f5"],"on":["#ffffff","#1f1c17"]}}"##.utf8))
+        var e = EnvironmentValues(); e.colorScheme = .light
+        XCTAssertEqual(Ink.moss.resolve(in: e), Color(hex: 0x386f3b))
+        e.theme = GPSState(feed: feed, fetchedOn: "").theme
+        XCTAssertEqual(Ink.moss.resolve(in: e), Color(hex: 0x2f66a8)); XCTAssertEqual(Ink.onMoss.resolve(in: e), Color(hex: 0xffffff)); XCTAssertEqual(Ink.ink.resolve(in: e), Color(hex: 0x1f1c17))
+        XCTAssertEqual(Color.button(nil), Color(hex: 0x386f3b)); XCTAssertEqual(Color.button(e.theme), Color(hex: 0x2f66a8))
+        XCTAssertEqual(Color.button(.init(accent: ["#8293a3", "#aabbcc"], on: ["#1f1c17", "#1f1c17"])), Color(hex: 0x65727f))
+        e.colorScheme = .dark
+        XCTAssertEqual(Ink.moss.resolve(in: e), Color(hex: 0x7db0f5)); XCTAssertEqual(Ink.onMoss.resolve(in: e), Color(hex: 0x1f1c17))
     }
     func testNextDayUsesCalendar() {
         let t = state().today("2027-01-15")
@@ -92,6 +106,7 @@ final class LogicTests: XCTestCase {
         store.setCookie("mock")
         ok = await sync.refresh()
         XCTAssertTrue(ok)
+        for _ in 0..<3 where store.state() == nil { await sync.refresh() } // 첫 받기도 멈출 수 있다. 앱처럼 다음에 다시 받는다.
         XCTAssertEqual(store.state()?.goals.count, 3); XCTAssertNotNil(Covers(store: store).image("/covers/run.jpg", 100))
         func plan(_ id: String) -> Item? { store.state()?.goals[0].plans.first { $0.id == id } }
 

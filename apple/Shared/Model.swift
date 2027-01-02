@@ -16,7 +16,13 @@ struct Feed: Codable, Sendable {
         var why: [String]?
         var plans, systems, worries: [Entry]?
     }
+    /// 계정의 테마 색. 저마다 [밝은 화면, 어두운 화면]의 `#rrggbb`
+    struct Theme: Codable, Sendable, Equatable {
+        var accent, on: [String]
+    }
     var rev: Int?
+    /// 고른 색이 있을 때만 온다
+    var theme: Theme?
     /// 계정 번호. 계정이 없던 서버는 주지 않는다.
     var user: User?
     var goals: [GoalEntry]
@@ -99,6 +105,7 @@ struct GPSState: Sendable {
     var goals: [Goal] = []
     var days: [String: [Item]] = [:]
     var favorites: [Item] = [], recent: [Item] = [], pages: [Item] = []
+    var theme: Feed.Theme?
     private var fetchedToday: [Item] = []
     private var fetchedOn = ""
 
@@ -130,7 +137,7 @@ struct GPSState: Sendable {
 
     init() {}
     init(feed: Feed, fetchedOn: String, months: [[String: [Feed.Entry]]] = [], ops: [Op] = []) {
-        self.fetchedOn = fetchedOn
+        self.fetchedOn = fetchedOn; theme = feed.theme
         var status: [String: String] = [:]
         for o in ops where o.op == .status { if let id = o.id { status[id] = o.status } }
         func name(_ t: String?) -> String { let s = (t ?? "").trimmingCharacters(in: .whitespacesAndNewlines); return s.isEmpty ? "제목 없음" : s }

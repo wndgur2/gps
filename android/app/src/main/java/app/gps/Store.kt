@@ -129,6 +129,8 @@ object Store {
         state?.let { if (it.today == today) return it }
         return State.build(b, ops().filter { !it.has("_fail") }, months.values.filterNotNull(), today, dataDate).also { state = it }
     }
+    /** 고른 테마 색. 고르지 않았으면 null이고 리소스의 색을 그대로 쓴다. */
+    val tint get() = state()?.tint
     @Synchronized fun pendingChecks(page: String): Map<String, Boolean> =
         ops().filter { it.optString("op") == "check" && it.optString("id") == page }.associate { it.optString("block") to it.optBoolean("checked") }
     @Synchronized fun invalidate() { state = null }

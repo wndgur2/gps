@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import assert from 'node:assert/strict'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
+import { PLAIN, tones } from '../shared/theme.js'
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js'
 const dir = mkdtempSync(join(tmpdir(), 'gps-')), PORT = 18089, U = `http://localhost:${PORT}`, pw = 'test-' + Math.random().toString(36).slice(2, 14), env = { ...process.env, DATA_DIR: dir, PORT, ORIGINS: U, NODE_NO_WARNINGS: '1' }
 execFileSync('node', ['--input-type=module', '-e', `import('${new URL('./auth.js', import.meta.url)}').then(m=>m.setPassword(process.env.PW))`], { env: { ...env, PW: pw } })
@@ -66,9 +67,12 @@ try {
     assert.equal((await call('reset_home', { confirm: true })).body, h.body); const first = (await call('get_blocks', { id: 'home' })); const r = await sync(0, [{ id: 'home', set: { blocks: [...first, para('m1', '맥')] }, known: first.map((b) => b.id) }]); await sync(0, [{ id: 'home', set: { blocks: [...first, para('m2', '폰')] }, known: first.map((b) => b.id) }]); assert.deepEqual((await call('get_blocks', { id: 'home' })).slice(-2).map((b) => b.id), ['m2', 'm1']); await call('delete_item', { id: due.id })
     const w = await (await fetch(U + '/api/widget?on=2027-01-05', { headers: { Cookie: cookie } })).json(); assert.ok(!JSON.stringify(w).includes('"home"')); await call('reset_home', { confirm: true })
   })
-  await ok('MCP: 테마 색을 바꿔도 목록, 휴지통, 위젯에 나오지 않는다', async () => {
+  await ok('MCP: 테마 색을 바꿔도 목록, 휴지통, 위젯 목록에 나오지 않는다', async () => {
     const r0 = (await sync(0)).rev; assert.equal((await call('get_theme', {})).name, '초록'); assert.equal((await call('set_theme', { color: '파랑' })).color, '#2f66a8'); assert.equal((await call('set_theme', { color: 'ABC' })).color, '#aabbcc'); await assert.rejects(call('set_theme', { color: 'url(x)' }), /#rrggbb/); await assert.rejects(call('delete_item', { id: 'theme' }), /찾을 수 없습니다/)
-    const x = (await sync(r0)).items.find((y) => y.id === 'theme'); assert.deepEqual([x.accent, x.sync], ['#aabbcc', true]); assert.ok(!(await call('list_items', { limit: 200 })).items.some((y) => y.id === 'theme')); const w = await (await fetch(U + '/api/widget?on=2027-01-05', { headers: { Cookie: cookie } })).json(); assert.ok(!JSON.stringify(w).includes('"theme"')); assert.equal((await call('set_theme', { color: null })).name, '초록')
+    const x = (await sync(r0)).items.find((y) => y.id === 'theme'); assert.deepEqual([x.accent, x.sync], ['#aabbcc', true]); assert.ok(!(await call('list_items', { limit: 200 })).items.some((y) => y.id === 'theme')); const w = await (await fetch(U + '/api/widget?on=2027-01-05', { headers: { Cookie: cookie } })).json(); assert.ok(!JSON.stringify({ ...w, theme: 0 }).includes('"id":"theme"'))
+    // 위젯에는 밝고 어두운 화면에 쓸 색만 준다. 고르지 않았으면 칸이 없다
+    assert.deepEqual(w.theme, { accent: tones('#aabbcc').accent, on: tones('#aabbcc')['on-accent'] }); assert.ok(w.goals.length && w.goals.every((g) => !PLAIN.includes(g.accent)))
+    assert.equal((await call('set_theme', { color: null })).name, '초록'); assert.ok(!('theme' in await (await fetch(U + '/api/widget?on=2027-01-05', { headers: { Cookie: cookie } })).json()))
   })
   await ok('껐다 켜도 내용, 연결, 로그인이 남고 토큰이 갱신된다', async () => { await halt(); await boot(); assert.equal((await call('get_item', { id: 'g1' })).title, '10km 달리기'); assert.ok((await sync(0)).items.length >= 3); const old = saved.access_token; const r = await fetch(U + '/token', { method: 'POST', body: new URLSearchParams({ grant_type: 'refresh_token', refresh_token: saved.refresh_token, client_id: info.client_id }) }); assert.equal(r.status, 200); assert.notEqual((await r.json()).access_token, old) })
   await ok('비밀번호를 계속 틀리면 막는다', async () => { let s; for (let i = 0; i < 12; i++) s = (await post('/api/login', { login: 'gps', password: 'x' + i })).status; assert.equal(s, 429) })

@@ -54,7 +54,7 @@ struct Root: View {
                 VStack(spacing: 14) {
                     Text("인시핏을 열지 못했어요").font(.title3.weight(.bold)).foregroundStyle(.ink)
                     Text(f).font(.subheadline).foregroundStyle(.ink2).multilineTextAlignment(.center).textSelection(.enabled)
-                    Button("다시 열기") { model.web.reload() }.buttonStyle(.borderedProminent).tint(Color(hex: 0x386f3b))
+                    Button("다시 열기") { model.web.reload() }.buttonStyle(.borderedProminent).tint(.button)
                     Button("주소 바꾸기") { model.settingUp = true }
                 }.padding(28).frame(maxWidth: .infinity, maxHeight: .infinity).background { Rectangle().fill(.paper).ignoresSafeArea() }
             }
@@ -85,7 +85,7 @@ struct Setup: View {
             HStack {
                 if Store.shared.session != nil { Button("취소") { dismiss() } }
                 Spacer()
-                Button("열기", action: save).buttonStyle(.borderedProminent).tint(Color(hex: 0x386f3b)).keyboardShortcut(.defaultAction)
+                Button("열기", action: save).buttonStyle(.borderedProminent).tint(.button).keyboardShortcut(.defaultAction)
             }
         }.padding(24).frame(minWidth: 320, maxWidth: 480).presentationDetents([.medium])
     }
@@ -105,6 +105,7 @@ struct QuickAdd: View {
     @State private var goal: String?
     @FocusState private var focused: Bool
     @Environment(\.dismiss) private var dismiss
+    private let tone = Color.button
     private let goals = (Store.shared.state()?.goals ?? []).filter { $0.status != "done" }
 
     var body: some View {
@@ -120,7 +121,7 @@ struct QuickAdd: View {
             HStack {
                 Button("닫기", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
                 Spacer()
-                Button("저장", action: save).buttonStyle(.borderedProminent).tint(Color(hex: 0x386f3b)).keyboardShortcut(.return, modifiers: .command).disabled(trimmed.isEmpty)
+                Button("저장", action: save).buttonStyle(.borderedProminent).tint(tone).keyboardShortcut(.return, modifiers: .command).disabled(trimmed.isEmpty)
             }
         }
         .padding(20).frame(minWidth: 320, idealWidth: 440).presentationDetents([.height(330), .large])

@@ -181,9 +181,9 @@ class Render(private val c: Context, private val kind: Kind, private val id: Int
     private fun cell(d: LocalDate, sel: LocalDate?, dim: Boolean, name: Boolean, dots: Boolean) = RV(c, R.layout.cal_cell).apply {
         val items = s.days[d.toString()].orEmpty(); val now = d.toString() == s.today; val on = d == sel
         text(R.id.c_name, if (name) NAMES[d.sunday] else null); text(R.id.c_num, d.dayOfMonth.toString())
-        int(R.id.c_num, "setBackgroundResource", if (now) R.drawable.num_today else if (on) R.drawable.num_sel else 0)
+        if (now) today(R.id.c_num) else int(R.id.c_num, "setBackgroundResource", if (on) R.drawable.num_sel else 0)
         color(R.id.c_num, if (now) R.color.on_accent else if (dim) R.color.ink3 else R.color.ink)
-        show(R.id.c_dots, dots); show(R.id.d1, dots && items.any { it.type == "plan" }); show(R.id.d2, dots && items.any { it.type == "system" }); show(R.id.d3, dots && items.any { it.type != "plan" && it.type != "system" })
+        show(R.id.c_dots, dots); if (dots && items.any { it.type == "plan" }) image(R.id.d1, R.drawable.dot_plan) else show(R.id.d1, false); show(R.id.d2, dots && items.any { it.type == "system" }); show(R.id.d3, dots && items.any { it.type != "plan" && it.type != "system" })
         describe(R.id.cell, "${d.korean()} ${NAMES[d.sunday]}요일${if (items.isEmpty()) "" else ", ${items.size}개"}")
         tap(R.id.cell, "day", d.toString())
     }
@@ -221,7 +221,7 @@ class Render(private val c: Context, private val kind: Kind, private val id: Int
     // ── 7. 빠른 추가 ──
     private fun add(): RV {
         val field = w >= 280
-        return RV(c, R.layout.w_add).show(R.id.a_field, field).int(android.R.id.background, "setGravity", 17).click(R.id.a_field, "last", Links.add(c, "last"))
+        return RV(c, R.layout.w_add).show(R.id.a_field, field).image(R.id.a_mark, R.drawable.mk_plan).int(android.R.id.background, "setGravity", 17).click(R.id.a_field, "last", Links.add(c, "last"))
             .click(R.id.a_plan, "plan", Links.add(c, "plan")).click(R.id.a_worry, "worry", Links.add(c, "worry")).click(R.id.a_page, "page", Links.add(c, "page"))
     }
 

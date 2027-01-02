@@ -64,8 +64,8 @@ async function join() {
 }
 export const api = json
 export const unsent = () => Object.keys(merge(sent, pend)).length
-/** how: 'login'이나 'join'. 이 기기에 이미 내용이 있으면 같은 사람일 때만 이어진다. */
-export async function login(how, body) { await json(how, body); if (had && !await get('on', kv)) return leave(); if (await get('on', kv)) { to('busy'); listen(); await sync() } else await join() }
+/** how: 'login', 'join', 'social/new', 'social/old'. 이 기기에 이미 내용이 있으면 같은 사람일 때만 이어진다. */
+export async function login(how, body) { const { next } = await json(how, body); if (next) { location.href = next; return new Promise(() => {}) } if (had && !await get('on', kv)) return leave(); if (await get('on', kv)) { to('busy'); listen(); await sync() } else await join() }
 // 다른 탭이 기기의 내용을 지웠으면 이 탭에 남은 것도 버린다. 그대로 두면 다음 계정에 섞인다.
 const tabs = new BroadcastChannel('gps')
 const quit = () => { es?.close(); clearTimeout(timer); state = 'local'; pend = {}; sent = null; hooks?.drop() }

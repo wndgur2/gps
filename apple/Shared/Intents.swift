@@ -121,7 +121,7 @@ enum AddKind: String, AppEnum {
     static let caseDisplayRepresentations: [AddKind: DisplayRepresentation] = [.plan: "계획", .worry: "고민", .page: "페이지", .system: "시스템", .goal: "목표"]
 }
 struct OpenAdd: AppIntent {
-    static let title: LocalizedStringResource = "GPS에 적기"
+    static let title: LocalizedStringResource = "인시핏에 적기"
     static let description = IntentDescription("빠른 추가 창을 엽니다.")
     static let openAppWhenRun = true
     static let routed = Notification.Name("gps.route")

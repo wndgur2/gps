@@ -52,7 +52,7 @@ struct Root: View {
             if model.placed { WebScreen(host: model.web).ignoresSafeArea(.container, edges: .bottom).ignoresSafeArea(.keyboard) } // 키보드는 웹 화면이 스스로 피한다
             if let f = model.failure {
                 VStack(spacing: 14) {
-                    Text("GPS를 열지 못했어요").font(.title3.weight(.bold)).foregroundStyle(.ink)
+                    Text("인시핏을 열지 못했어요").font(.title3.weight(.bold)).foregroundStyle(.ink)
                     Text(f).font(.subheadline).foregroundStyle(.ink2).multilineTextAlignment(.center).textSelection(.enabled)
                     Button("다시 열기") { model.web.reload() }.buttonStyle(.borderedProminent).tint(Color(hex: 0x386f3b))
                     Button("주소 바꾸기") { model.settingUp = true }
@@ -77,7 +77,7 @@ struct Setup: View {
     @Environment(\.dismiss) private var dismiss
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("GPS 서버 주소").font(.title2.weight(.bold))
+            Text("인시핏 서버 주소").font(.title2.weight(.bold))
             Text("위젯도 이 주소에서 내용을 받아요. 주소를 바꾸면 이 기기에 받아 둔 내용과 보내지 못한 변경은 지워져요.").font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             TextField("https://", text: $text).textFieldStyle(.roundedBorder).autocorrectionDisabled().onSubmit(save)
                 .keyboardType(.URL).textInputAutocapitalization(.never)

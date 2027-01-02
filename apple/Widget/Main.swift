@@ -97,7 +97,7 @@ struct Worries: Widget {
 /// 제어 센터, 잠금 화면 아래, 동작 버튼에 넣는 단추
 struct AddControl: ControlWidget {
     var body: some ControlWidgetConfiguration {
-        StaticControlConfiguration(kind: "add-control") { ControlWidgetButton(action: OpenAdd(.page)) { Label("GPS에 적기", systemImage: "square.and.pencil") } }
-            .displayName("GPS에 적기").description("빠른 추가 창을 엽니다.")
+        StaticControlConfiguration(kind: "add-control") { ControlWidgetButton(action: OpenAdd(.page)) { Label("인시핏에 적기", systemImage: "square.and.pencil") } }
+            .displayName("인시핏에 적기").description("빠른 추가 창을 엽니다.")
     }
 }

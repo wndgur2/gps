@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/root" android:layout_width="match_parent" android:layout_height="match_parent" android:fillViewport="true"><LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:gravity="center_vertical" android:padding="28dp">
-  <TextView style="@style/T" android:textSize="24sp" android:textStyle="bold" android:maxLines="3" android:text="GPS 서버 주소를 알려 주세요"/>
-  <TextView style="@style/T" android:layout_marginTop="8dp" android:textColor="@color/ink2" android:maxLines="4" android:text="브라우저에서 GPS를 여는 주소와 같아요."/>
+  <TextView style="@style/T" android:textSize="24sp" android:textStyle="bold" android:maxLines="3" android:text="인시핏 서버 주소를 알려 주세요"/>
+  <TextView style="@style/T" android:layout_marginTop="8dp" android:textColor="@color/ink2" android:maxLines="4" android:text="브라우저에서 인시핏을 여는 주소와 같아요."/>
   <EditText android:id="@+id/url" android:layout_width="match_parent" android:layout_height="52dp" android:layout_marginTop="24dp" android:paddingStart="18dp" android:paddingEnd="18dp" android:background="@drawable/field" android:textColor="@color/ink" android:textColorHint="@color/ink3" android:textSize="16sp" android:inputType="textUri" android:imeOptions="actionGo" android:singleLine="true" android:hint="https://" android:importantForAutofill="no"/>
   <TextView android:id="@+id/msg" style="@style/T" android:textSize="14sp" android:layout_marginTop="10dp" android:maxLines="3" android:textColor="@color/ink2" android:accessibilityLiveRegion="polite"/>
   <TextView android:id="@+id/save" style="@style/Btn" android:layout_marginTop="18dp" android:text="열기"/>

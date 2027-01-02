@@ -80,11 +80,11 @@ export function forgot(login, origin, ip) {
   const u = byLogin(login), names = providers(), ways = [...new Set(acc.prepare('select provider from identities where user=? or lower(label)=?').all(u?.id ?? '', login).map((x) => names.find((p) => p.id === x.provider)?.name).filter(Boolean))]
   if (!u && !ways.length) return
   mails.hit(login)
-  const text = ['GPS 로그인 방법을 찾아 달라는 요청을 받았습니다.', ways.length && `이 주소로 연결된 소셜 로그인: ${ways.join(', ')}`, u && `아래 주소에서 새 비밀번호를 정하세요. 30분 동안 한 번만 쓸 수 있습니다.\n${new URL('/auth/reset?token=' + issue('reset', RESET, u.id), origin).href}`, '요청한 적이 없으면 이 메일을 무시하세요. 바뀌는 것은 없습니다.'].filter(Boolean).join('\n\n')
-  send(login, 'GPS 로그인 방법 찾기', text).catch((e) => console.error('메일 보내기 실패', e.code ?? '', e.responseCode ?? ''))
+  const text = ['인시핏 로그인 방법을 찾아 달라는 요청을 받았습니다.', ways.length && `이 주소로 연결된 소셜 로그인: ${ways.join(', ')}`, u && `아래 주소에서 새 비밀번호를 정하세요. 30분 동안 한 번만 쓸 수 있습니다.\n${new URL('/auth/reset?token=' + issue('reset', RESET, u.id), origin).href}`, '요청한 적이 없으면 이 메일을 무시하세요. 바뀌는 것은 없습니다.'].filter(Boolean).join('\n\n')
+  send(login, '인시핏 로그인 방법 찾기', text).catch((e) => console.error('메일 보내기 실패', e.code ?? '', e.responseCode ?? ''))
 }
 const resetForm = (token, err) => page(`<h1>새 비밀번호를 정하세요</h1><p>바꾸면 모든 기기와 MCP 연결에서 로그아웃됩니다.</p>${err ? `<p class="e" role="alert">${esc(err)}</p>` : ''}<form method="post" action="/auth/reset"><input type="hidden" name="token" value="${esc(token)}"><input type="password" name="password" aria-label="새 비밀번호 (10자 이상)" placeholder="새 비밀번호 (10자 이상)" autocomplete="new-password" minlength="10" maxlength="500" required autofocus><button>비밀번호 바꾸기</button></form>`)
-const stale = (res) => res.status(400).send(page('<h1>이미 썼거나 만료된 주소입니다</h1><p>로그인 화면에서 메일을 다시 받아 주세요.</p><a class="b" href="/">GPS 열기</a>'))
+const stale = (res) => res.status(400).send(page('<h1>이미 썼거나 만료된 주소입니다</h1><p>로그인 화면에서 메일을 다시 받아 주세요.</p><a class="b" href="/">인시핏 열기</a>'))
 export const resetPage = (req, res) => { const t = String(req.query.token ?? ''); look(t, 'reset') ? res.send(resetForm(t)) : stale(res) }
 export async function reset(req, res) {
   const t = String(req.body?.token ?? ''), p = req.body?.password
@@ -93,7 +93,7 @@ export async function reset(req, res) {
   if (!goodPassword(p)) return res.status(400).send(resetForm(t, '비밀번호는 10자 이상으로 정해 주세요'))
   const pw = await seal(p)
   const done = tx(() => { const r = look(t, 'reset'); if (!r) return false; acc.prepare('update users set pw=? where id=?').run(pw, r.user); acc.prepare('delete from tokens where user=?').run(r.user); return true })
-  done ? res.send(page('<h1>비밀번호를 바꿨습니다</h1><p>새 비밀번호로 로그인하세요.</p><a class="b" href="/">GPS 열기</a>')) : stale(res)
+  done ? res.send(page('<h1>비밀번호를 바꿨습니다</h1><p>새 비밀번호로 로그인하세요.</p><a class="b" href="/">인시핏 열기</a>')) : stale(res)
 }
 /** 계정과 그 사람의 글, 파일, 이력, 백업을 모두 지운다. 되돌릴 수 없다. */
 export async function close(user, { current, sure }, ip) {
@@ -125,7 +125,7 @@ export function startNew(req, res) { const v = held(req) ?? expired(), user = en
 export async function startOld(req, res) {
   const v = held(req) ?? expired(), user = await checkPassword(req.body?.login, req.body?.password, req.ip)
   if (!user || user === 'wait') refuse(user ? 429 : 401, user ? '너무 많이 시도했습니다. 15분 뒤에 다시 해주세요.' : '이메일이나 비밀번호가 맞지 않습니다.')
-  const no = linkTo(user, v.who)?.no; if (no) refuse(409, no === 'one' ? '그 계정에는 이미 같은 곳의 다른 소셜 계정이 연결되어 있습니다' : '이미 다른 GPS 계정에 연결된 소셜 계정입니다')
+  const no = linkTo(user, v.who)?.no; if (no) refuse(409, no === 'one' ? '그 계정에는 이미 같은 곳의 다른 소셜 계정이 연결되어 있습니다' : '이미 다른 인시핏 계정에 연결된 소셜 계정입니다')
   signIn(req, res, user); return { ok: true, user, next: after(v) }
 }
 export function signIn(req, res, user) { letGo(req, res); const old = cookie(req); if (old) revoke(old); const t = issue('session', 365 * DAY, user); res.cookie('gps', t, { httpOnly: true, sameSite: 'lax', secure: req.secure, maxAge: 365 * DAY, path: '/' }) }
@@ -135,9 +135,9 @@ export function signOut(req, res) { const t = cookie(req); if (t) revoke(t); res
 const asks = new Map(), codes = new Map()
 export const sweep = (m) => { for (const [k, v] of m) if (v.expires < Date.now()) m.delete(k); while (m.size > 1000) m.delete(m.keys().next().value) }
 export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
-export const page = (body, title = 'GPS 연결') => `<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${title}</title><style>:root{color-scheme:light dark}body{font:16px/1.6 system-ui,sans-serif;max-width:22rem;margin:18vh auto;padding:0 20px}h1{font-size:1.4rem;line-height:1.35}input,button,.b{font:inherit;box-sizing:border-box;width:100%;padding:12px;border-radius:8px;border:1px solid #8888;margin-top:12px}.s{display:flex!important;align-items:center;justify-content:center;gap:8px}.b{display:block;text-align:center;color:inherit;text-decoration:none}button{background:CanvasText;color:Canvas;font-weight:600;cursor:pointer}.e{color:#c33}code{word-break:break-all}</style>${body}</html>`
+export const page = (body, title = '인시핏 연결') => `<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${title}</title><style>:root{color-scheme:light dark}body{font:16px/1.6 system-ui,sans-serif;max-width:22rem;margin:18vh auto;padding:0 20px}h1{font-size:1.4rem;line-height:1.35}input,button,.b{font:inherit;box-sizing:border-box;width:100%;padding:12px;border-radius:8px;border:1px solid #8888;margin-top:12px}.s{display:flex!important;align-items:center;justify-content:center;gap:8px}.b{display:block;text-align:center;color:inherit;text-decoration:none}button{background:CanvasText;color:Canvas;font-weight:600;cursor:pointer}.e{color:#c33}code{word-break:break-all}</style>${body}</html>`
 const ways = (id) => providers().map((p) => `<a class="b s" href="/auth/${p.id}?ask=${id}">${logos[p.id]}${esc(p.name)}로 로그인</a>`).join('')
-const form = (id, ask, user, err) => page(`<h1>${esc(ask.client.client_name || '이름 없는 앱')}에서 GPS를 읽고 고치도록 허용할까요?</h1><p>허용하면 <code>${esc(new URL(ask.params.redirectUri).host || ask.params.redirectUri)}</code>로 돌아갑니다. 직접 시작한 연결이 아니면 이 창을 닫으세요.</p>${user ? `<p>지금 계정: <b>${esc(user.login ?? user.name)}</b></p>` : ''}${err ? `<p class="e" role="alert">${esc(err)}</p>` : ''}<form method="post" action="/oauth/approve"><input type="hidden" name="id" value="${id}">${user ? `<input type="hidden" name="user" value="${esc(user.id)}">` : '<input name="login" inputmode="email" aria-label="이메일 또는 아이디" placeholder="이메일 또는 아이디" autocomplete="username" autocapitalize="none" required autofocus><input type="password" name="password" aria-label="비밀번호" placeholder="비밀번호" autocomplete="current-password" required>'}<button>${user ? '허용' : '로그인하고 허용'}</button></form>${user ? '' : ways(id)}`)
+const form = (id, ask, user, err) => page(`<h1>${esc(ask.client.client_name || '이름 없는 앱')}에서 인시핏을 읽고 고치도록 허용할까요?</h1><p>허용하면 <code>${esc(new URL(ask.params.redirectUri).host || ask.params.redirectUri)}</code>로 돌아갑니다. 직접 시작한 연결이 아니면 이 창을 닫으세요.</p>${user ? `<p>지금 계정: <b>${esc(user.login ?? user.name)}</b></p>` : ''}${err ? `<p class="e" role="alert">${esc(err)}</p>` : ''}<form method="post" action="/oauth/approve"><input type="hidden" name="id" value="${id}">${user ? `<input type="hidden" name="user" value="${esc(user.id)}">` : '<input name="login" inputmode="email" aria-label="이메일 또는 아이디" placeholder="이메일 또는 아이디" autocomplete="username" autocapitalize="none" required autofocus><input type="password" name="password" aria-label="비밀번호" placeholder="비밀번호" autocomplete="current-password" required>'}<button>${user ? '허용' : '로그인하고 허용'}</button></form>${user ? '' : ways(id)}`)
 const live = (id) => { const a = asks.get(id); return a && a.expires > Date.now() ? a : null }, late = (res) => res.status(400).send(page('<h1>연결 요청이 만료되었습니다</h1><p>앱에서 다시 연결해 주세요.</p>'))
 export const isAsk = (id) => !!live(id)
 /** 소셜 로그인을 마치고 돌아온 승인 화면 */

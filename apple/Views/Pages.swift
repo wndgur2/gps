@@ -9,7 +9,7 @@ struct AddView: View {
     static let icons: [AddKind: String] = [.plan: "checkmark.circle", .worry: "circle.dashed", .page: "doc.text", .goal: "target", .system: "arrow.trianglehead.2.clockwise"]
     var body: some View {
         if family == .accessoryCircular {
-            ZStack { AccessoryWidgetBackground(); Image(systemName: "plus").font(.title2.weight(.semibold)) }.widgetURL(Route.add(type: "plan", today: false).url).accessibilityLabel("GPS에 적기").containerBackground(.clear, for: .widget)
+            ZStack { AccessoryWidgetBackground(); Image(systemName: "plus").font(.title2.weight(.semibold)) }.widgetURL(Route.add(type: "plan", today: false).url).accessibilityLabel("인시핏에 적기").containerBackground(.clear, for: .widget)
         } else { card }
     }
     private var card: some View {
@@ -108,7 +108,7 @@ struct LockBox<Content: View>: View {
     var url: URL?
     @ViewBuilder var content: () -> Content
     var body: some View {
-        VStack(alignment: .leading, spacing: 1) { if entry.phase == .ready { content() } else { Text("GPS를 열어 주세요").font(.footnote) } }
+        VStack(alignment: .leading, spacing: 1) { if entry.phase == .ready { content() } else { Text("인시핏을 열어 주세요").font(.footnote) } }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading).widgetURL(url).containerBackground(.clear, for: .widget)
     }
 }

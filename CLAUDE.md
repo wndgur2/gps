@@ -1,6 +1,6 @@
-# GPS
+# 인시핏(Incipit)
 
-Goal, Plan, System을 담는 앱. 계정마다 데이터가 나뉨.
+Goal, Plan, System을 담는 앱. 계정마다 데이터가 나뉨. 코드와 주소, 데이터베이스 이름의 GPS는 그대로 씀.
 
 - 기능이나 화면을 바꾸기 전에 [docs/intent.md](docs/intent.md) 읽기
 - 실행과 배포: [README.md](README.md), [android/README.md](android/README.md), [apple/README.md](apple/README.md)

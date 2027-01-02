@@ -23,7 +23,7 @@ final class OfflineTests: XCTestCase {
         seeGoal("로그인한 뒤의 목표"); sleep(20) // 화면을 저장해 둘 때까지
         app.terminate(); try serve("down")
         app.launch(); seeGoal("끊긴 채로 연 목표")
-        XCTAssertFalse(app.staticTexts["GPS를 열지 못했어요"].exists)
+        XCTAssertFalse(app.staticTexts["인시핏을 열지 못했어요"].exists)
         // 다시 이어지면 그대로 쓴다
         try serve("up"); app.terminate(); app.launch(); seeGoal("다시 이어진 뒤의 목표")
     }

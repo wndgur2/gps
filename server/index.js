@@ -5,7 +5,7 @@ import { requireBearerAuth } from '@modelcontextprotocol/sdk/server/auth/middlew
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js'
 import { save, since, getRev, onRev, backup, tend, sweep, raw, history, as, enter, everyone, awake, filesDir } from './db.js'
 import { backupAccounts, OWNER } from './accounts.js'
-import { privacy } from './privacy.js'
+import { privacy, deleteGuide } from './privacy.js'
 import { apk, sendApk } from './app.js'
 import { widget, widgetPage, quick, unfurl, pub, fileHead, keepFile } from './web.js'
 import { provider, approve, ask, signedIn, signIn, signOut, checkPassword, join, canJoin, account, change, unlink, tidy, forgot, reset, resetPage, close, held, letGo, startNew, startOld } from './auth.js'
@@ -19,6 +19,7 @@ app.use((req, res, next) => { res.set({ 'X-Content-Type-Options': 'nosniff', 'X-
 app.get('/healthz', (q, r) => r.json({ ok: true }))
 app.get('/privacy', privacy)
 app.get('/app.apk', sendApk)
+app.get('/delete-account', deleteGuide)
 
 // 주소마다 OAuth 안내를 따로 준다
 const sites = new Map(ORIGINS.map((o) => { const url = new URL('/mcp', o); return [o.host, { origin: o, router: mcpAuthRouter({ provider, issuerUrl: o, resourceServerUrl: url, resourceName: '인시핏', scopesSupported: ['gps'] }), bearer: requireBearerAuth({ verifier: provider, resourceMetadataUrl: getOAuthProtectedResourceMetadataUrl(url) }) }] }))

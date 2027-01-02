@@ -6,8 +6,9 @@ import { createHash, randomBytes, scryptSync } from 'node:crypto'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import assert from 'node:assert/strict'
+import { mailbox } from './fake-mail.mjs'
 const A = join(import.meta.dirname, '..'), dir = mkdtempSync(join(tmpdir(), 'gps-acc-')), PORT = 18091, U = `http://localhost:${PORT}`, sha = (t, e = 'hex') => createHash('sha256').update(t).digest(e)
-const env = { ...process.env, DATA_DIR: dir, PORT, ORIGINS: U, NODE_NO_WARNINGS: '1', QUOTA_MB: '0.01', SIGNUP: 'open', GOOGLE_ID: 'g', GOOGLE_SECRET: 'secret', KAKAO_ID: 'k', KAKAO_SECRET: 'secret', NAVER_ID: '', NAVER_SECRET: '' }
+const env = { ...process.env, DATA_DIR: dir, PORT, ORIGINS: U, NODE_NO_WARNINGS: '1', QUOTA_MB: '0.01', SIGNUP: 'open', SMTP_HOST: '127.0.0.1', SMTP_PORT: 18191, MAIL_FROM: 'GPS <gps@a.co>', GOOGLE_ID: 'g', GOOGLE_SECRET: 'secret', KAKAO_ID: 'k', KAKAO_SECRET: 'secret', NAVER_ID: '', NAVER_SECRET: '' }
 let srv; const boot = async (more = {}) => { srv = spawn('node', ['--import', './test/fake-social.mjs', 'server/index.js'], { cwd: A, env: { ...env, ...more }, stdio: ['ignore', 'ignore', 'inherit'] }); for (let i = 0; i < 50; i++) { try { if ((await fetch(U + '/healthz')).ok) return } catch { } await new Promise((r) => setTimeout(r, 100)) } throw new Error('서버가 켜지지 않음') }
 const halt = () => new Promise((r) => { srv.on('exit', r); srv.kill() })
 let n = 0; const ok = async (t, f) => { const v = await f(); n++; console.log('통과', t); return v }
@@ -64,6 +65,32 @@ try {
     const late = await back('9101', '&user=' + id); await app('/api/logout', {}); await social(app, 'kakao', '9102'); assert.equal(to(await app(late)), '/?login=again'); assert.equal(await count(), 1)
     await app('/api/logout', {}); await social(app, 'kakao', '9100'); assert.equal(to(await app(await back('9101', '&user=' + id))), '/?login=linked'); assert.equal(await count(), 2)
     assert.equal(to(await device()('/auth/google?link=1&app=' + 'x'.repeat(43))), '/?login=again')
+  })
+  const post = (d, p, f, h = {}) => d(p, Buffer.from(new URLSearchParams(f).toString()), { 'Content-Type': 'application/x-www-form-urlencoded', ...h })
+  await ok('메일로 받은 주소에서 비밀번호를 한 번만 다시 정하고, 있던 로그인은 끊긴다', async () => {
+    await halt(); await boot(); const mail = await mailbox(18191), at = { 'X-Forwarded-For': '10.8.0.1' }, d = device(), ask = (login, ip = '10.8.0.1') => device()('/api/forgot', { login }, { 'X-Forwarded-For': ip, Host: 'evil.example' })
+    try {
+      await d('/api/join', { login: 'lost@a.co', password: 'first-password' }, at); await social(d, 'google', 'lost', '?link=1')
+      const a = await ask('lost@a.co'), b = await ask('nobody@a.co'); assert.deepEqual([a.status, await a.json()], [b.status, await b.json()]); const m = await mail.next(1); assert.deepEqual(m.to, ['lost@a.co']); assert.match(m.text, /Google/)
+      const link = /http\S+\/auth\/reset\?token=([\w-]+)/.exec(m.text); assert.ok(link[0].startsWith(U + '/auth/reset')); const token = link[1], page = await d(link[0]); assert.equal(page.status, 200); assert.equal(page.headers.get('referrer-policy'), 'no-referrer')
+      assert.equal((await post(device(), '/auth/reset', { token, password: 'short' })).status, 400); assert.equal((await d('/api/account')).status, 200); assert.equal((await post(device(), '/auth/reset', { token, password: 'brand-new-password' })).status, 200)
+      assert.equal((await d('/api/account')).status, 401); assert.equal((await post(device(), '/auth/reset', { token, password: 'another-password' })).status, 400); assert.equal((await device()(link[0])).status, 400)
+      assert.equal((await device()('/api/login', { login: 'lost@a.co', password: 'first-password' })).status, 401); assert.equal((await d('/api/login', { login: 'lost@a.co', password: 'brand-new-password' })).status, 200)
+      // 소셜로만 가입한 사람에게는 어디로 들어가는지 알려 준다
+      await social(device(), 'google', 'only'); await ask('only@gmail.com'); const o = await mail.next(2); assert.match(o.text, /Google/); assert.ok(!o.text.includes('token='))
+      // 이메일을 바꾸면 먼저 보낸 주소는 쓸 수 없다
+      await ask('lost@a.co'); const t2 = /token=([\w-]+)/.exec((await mail.next(3)).text)[1]; assert.equal((await d('/api/account', { login: 'found@a.co', current: 'brand-new-password' })).status, 200); assert.equal((await post(device(), '/auth/reset', { token: t2, password: 'another-password' })).status, 400)
+      await ask('a@a.co'); const s = []; for (let i = 0; i < 2; i++) s.push((await ask('a@a.co')).status); assert.equal(s.at(-1), 429); for (let i = 0; i < 5; i++) await ask('found@a.co', '10.8.1.' + i); await mail.next(7); assert.equal(mail.got.filter((x) => x.to[0] === 'found@a.co').length, 3); assert.equal(mail.got.length, 6)
+    } finally { mail.close() }
+  })
+  await ok('계정을 지우면 글, 파일, 공개 링크, 로그인이 모두 사라지고 남의 것은 그대로다', async () => {
+    const at = { 'X-Forwarded-For': '10.8.2.1' }, d = device(), pub = 'bye-public-token-123'; await d('/api/join', { login: 'bye@a.co', password: 'bye-password' }, at); const { user } = await d.json('/api/me')
+    assert.equal((await d('/api/sync', { since: 0, user, changes: [{ id: 'bye', set: { type: 'page', title: '지울 글', pub, order: 1, createdAt: 1, updatedAt: 1 } }] })).status, 200); await d('/api/upload?name=a.txt', new Uint8Array([1])); assert.equal((await fetch(U + '/p/' + pub)).status, 200); assert.ok(existsSync(join(dir, 'users', user, 'gps.sqlite')))
+    for (const [body, s] of [[{ sure: true }, 403], [{ sure: true, current: 'wrong-password' }, 403], [{ current: 'bye-password' }, 400]]) assert.equal((await d('/api/account/delete', body)).status, s)
+    assert.equal((await d('/api/account/delete', { sure: true, current: 'bye-password' })).status, 200); assert.ok(!existsSync(join(dir, 'users', user))); assert.equal((await d('/api/account')).status, 401); assert.equal((await fetch(U + '/p/' + pub)).status, 404); assert.equal((await device()('/api/login', { login: 'bye@a.co', password: 'bye-password' })).status, 401)
+    // 지운 뒤 같은 이메일로 가입하면 빈 계정이고, 지운 링크는 남이 이어 쓸 수 없다
+    await d('/api/join', { login: 'bye@a.co', password: 'bye-password' }, at); const again = (await d.json('/api/me')).user; assert.notEqual(again, user); assert.equal((await d.json('/api/sync', { since: 0, user: again, changes: [{ id: 'x', set: { type: 'page', title: '가로채기', pub, order: 1, createdAt: 1, updatedAt: 1 } }] })).items.length, 1); assert.equal((await fetch(U + '/p/' + pub)).status, 404)
+    assert.equal((await kim('/api/account')).status, 200); const o = device(); await o('/api/login', { login: 'me@a.co', password: 'new-password-1' }); assert.equal((await o('/api/account/delete', { sure: true, current: 'new-password-1' })).status, 403); assert.ok(existsSync(join(dir, 'gps.sqlite')))
   })
   await ok('MCP 승인은 화면에 보인 계정에만 열린다', async () => {
     const redirect = 'http://localhost:9/cb', b = device(), sent = (d, f) => d('/oauth/approve', Buffer.from(new URLSearchParams(f).toString()), { 'Content-Type': 'application/x-www-form-urlencoded' })

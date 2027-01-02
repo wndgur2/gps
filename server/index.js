@@ -6,8 +6,9 @@ import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/
 import { save, since, getRev, onRev, backup, tend, sweep, raw, history, as, enter, everyone, awake, filesDir } from './db.js'
 import { backupAccounts, OWNER } from './accounts.js'
 import { widget, widgetPage, quick, unfurl, pub, fileHead, keepFile } from './web.js'
-import { provider, approve, ask, signedIn, signIn, signOut, checkPassword, join, canJoin, account, change, unlink, tidy } from './auth.js'
+import { provider, approve, ask, signedIn, signIn, signOut, checkPassword, join, canJoin, account, change, unlink, tidy, forgot, reset, resetPage, close } from './auth.js'
 import { social, providers } from './social.js'
+import { canMail } from './mail.js'
 import { mcp } from './mcp.js'
 
 const PORT = +(process.env.PORT || 8089), ORIGINS = (process.env.ORIGINS || `http://localhost:${PORT}`).split(',').map((o) => new URL(o.trim()))
@@ -21,6 +22,9 @@ const site = (req) => sites.get(req.headers.host) ?? sites.values().next().value
 app.use((q, r, n) => site(q).router(q, r, n))
 app.get('/oauth/ask/:id', ask)
 app.post('/oauth/approve', express.urlencoded({ extended: false, limit: '4kb' }), approve)
+app.use('/auth/reset', (q, r, n) => { r.set({ 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' }); n() })
+app.get('/auth/reset', resetPage)
+app.post('/auth/reset', express.urlencoded({ extended: false, limit: '4kb' }), reset)
 app.use('/auth', social((q) => site(q).origin))
 app.all('/mcp', (q, r, n) => site(q).bearer(q, r, n), express.json({ limit: '4mb' }), async (req, res) => {
   if (req.method !== 'POST') return res.status(405).set('Allow', 'POST').json({ jsonrpc: '2.0', error: { code: -32000, message: 'Method not allowed' }, id: null })
@@ -36,9 +40,10 @@ app.use(pub)
 const api = express.Router()
 api.use((req, res, next) => { res.set('Cache-Control', 'no-store'); const o = req.headers.origin; if (req.method !== 'GET' && o && new URL(o).host !== req.headers.host) return res.status(403).json({ error: '다른 사이트의 요청입니다' }); next() })
 const small = express.json({ limit: '4kb' })
-api.get('/me', (q, r) => { const user = signedIn(q); r.json({ gps: true, ready: true, ok: !!user, user: user ?? null, social: providers(), join: canJoin() }) })
+api.get('/me', (q, r) => { const user = signedIn(q); r.json({ gps: true, ready: true, ok: !!user, user: user ?? null, social: providers(), join: canJoin(), mail: canMail() }) })
 api.post('/login', small, async (q, r) => { const v = await checkPassword(q.body?.login, q.body?.password, q.ip); if (v && v !== 'wait') { signIn(q, r, v); return r.json({ ok: true, user: v }) } r.status(v ? 429 : 401).json({ error: v ? '너무 많이 시도했습니다. 15분 뒤에 다시 해주세요.' : '이메일이나 비밀번호가 맞지 않습니다.' }) })
 api.post('/join', small, async (q, r) => { const user = await join(q.body?.login, q.body?.password, q.ip); signIn(q, r, user); r.json({ ok: true, user }) })
+api.post('/forgot', small, (q, r) => { forgot(q.body?.login, site(q).origin, q.ip); r.json({ ok: true }) })
 api.use((q, r, n) => { q.user = signedIn(q); q.user ? n() : r.status(401).json({ error: '로그인이 필요합니다' }) })
 api.post('/logout', (q, r) => { signOut(q, r); r.json({ ok: true }) })
 // 기기에 담긴 내용의 주인과 로그인한 사람이 다르면 섞지 않는다
@@ -47,6 +52,7 @@ api.use((q, r, n) => { const u = q.get('x-gps-user'); u && u !== q.user ? r.stat
 api.get('/account', (q, r) => r.json(account(q.user)))
 api.post('/account', small, async (q, r) => { if (await change(q.user, q.body ?? {}, q.ip)) signIn(q, r, q.user); r.json(account(q.user)) })
 api.post('/account/unlink', small, (q, r) => { unlink(q.user, String(q.body?.provider)); r.json(account(q.user)) })
+api.post('/account/delete', small, async (q, r) => { await close(q.user, q.body ?? {}, q.ip); r.clearCookie('gps', { path: '/' }); r.json({ ok: true }) })
 api.use((q, r, n) => enter(q.user, r, n))
 // user를 보내지 않는 것은 계정이 생기기 전부터 쓰던 기기이므로 서버 주인의 것이다
 api.post('/sync', express.json({ limit: '60mb' }), (q, r) => { const { since: s, changes, user } = q.body ?? {}; if ((user ?? OWNER) !== q.user) return r.status(409).json(OTHER); if (!Number.isInteger(s) || !Array.isArray(changes)) return r.status(400).json({ error: '형식이 올바르지 않습니다' }); if (changes.length) try { save(changes, 'app') } catch (e) { return r.status(400).json({ error: e.message }) } r.json({ user: q.user, rev: getRev(), items: since(s > getRev() ? 0 : s) }) })

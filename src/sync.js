@@ -67,6 +67,8 @@ tabs.onmessage = () => { if (had) { quit(); location.reload() } }
 // 이 기기에 담아 둔 것을 모두 지우고 처음부터 연다
 async function forget() { quit(); tabs.postMessage('forget'); await clear(kv); await hooks.wipe(); await globalThis.caches?.delete('photos'); for (const k of Object.keys(localStorage)) if (!['theme', 'bell', 'wide'].includes(k)) localStorage.removeItem(k); location.href = '/' }
 export async function logout() { if (Object.keys(pend).length) await sync(); if (Object.keys(pend).length) throw new Error('아직 올리지 못한 내용이 있어 로그아웃하지 않았어요'); await json('logout', {}); await forget() }
+/** 계정을 지우고 이 기기에 담은 것도 지운다 */
+export async function closeAccount(body) { await json('account/delete', { ...body, sure: true }); await forget() }
 /** 다른 계정으로 로그인했을 때: 지금 계정으로 새로 열거나, 로그인만 풀고 이 기기의 내용은 그대로 둔다 */
 export const switchUser = forget
 export async function stay() { await json('logout', {}); to('out') }

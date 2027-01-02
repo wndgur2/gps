@@ -1,6 +1,6 @@
 import { DatabaseSync } from 'node:sqlite'
 import { createHash, randomUUID } from 'node:crypto'
-import { mkdirSync, writeFileSync, existsSync, readdirSync, unlinkSync, statSync } from 'node:fs'
+import { mkdirSync, writeFileSync, existsSync, readdirSync, unlinkSync, statSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { EventEmitter } from 'node:events'
@@ -34,6 +34,12 @@ export function as(user, f) { const s = open(user), end = () => { s.refs--; s.at
 /** 요청이 끝날 때까지 user의 데이터를 쓴다 */
 export function enter(user, res, next) { const s = open(user); s.refs++; res.once('close', () => { s.refs--; s.at = Date.now() }); who.run(s, next) }
 export const me = () => S().user
+/** 지운 계정의 데이터 파일, 첨부 파일, 백업을 없앤다 */
+export function erase(user) {
+  if (user === OWNER || userOf(user) || !/^[0-9a-f]{24}$/.test(user)) throw new Error('지울 수 없는 사용자입니다')
+  const s = stores.get(user); if (s) { stores.delete(user); s.db.close() }
+  rmSync(join(DATA, 'users', user), { recursive: true, force: true })
+}
 export const filesDir = () => join(S().dir, 'files')
 const repeats = (s) => { for (const x of s.items.values()) if (x.tpl && x.every && !x.deletedAt) return true; return false }
 // 한동안 쓰지 않은 사람의 것은 메모리에서 내린다. 정해진 시각에 만들 것이 있으면 열어 둔다.

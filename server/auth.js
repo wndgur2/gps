@@ -1,8 +1,10 @@
 import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto'
 import { promisify } from 'node:util'
 import { InvalidGrantError, InvalidTokenError } from '@modelcontextprotocol/sdk/server/auth/errors.js'
-import { acc, tx, addUser, byLogin, userOf, OWNER } from './accounts.js'
+import { acc, tx, addUser, dropUser, byLogin, userOf, OWNER } from './accounts.js'
 import { providers } from './social.js'
+import { canMail, send } from './mail.js'
+import { erase } from './db.js'
 
 const hash = (t) => createHash('sha256').update(t).digest('hex'), DAY = 864e5, derive = promisify(scrypt), COST = { N: 32768, r: 8, p: 1, maxmem: 1e8 }
 export const rand = () => randomBytes(32).toString('base64url')
@@ -20,7 +22,7 @@ export async function setPassword(p, login = 'gps') {
 }
 // 같은 곳에서 너무 자주 하지 못하게 한다
 const limit = (max, ms) => { const m = new Map(), of = (k) => (m.get(k) ?? []).filter((t) => Date.now() - t < ms); return { count: (k) => of(k).length, full: (k) => of(k).length >= max, hit: (k) => { if (m.size > 1e4) m.clear(); m.set(k, [...of(k), Date.now()]) }, undo: (k) => m.set(k, of(k).slice(0, -1)) } }
-const fails = limit(10, 9e5), joins = limit(10, 36e5), misses = limit(Infinity, 9e5)
+const fails = limit(10, 9e5), joins = limit(10, 36e5), misses = limit(Infinity, 9e5), lost = limit(5, 36e5), mails = limit(3, 36e5), turns = limit(20, 9e5)
 // 여러 곳에서 한 계정을 노리면 답을 늦춘다. 잠그면 남이 일부러 틀려 주인을 막을 수 있다.
 const slow = (k) => { const n = misses.count(k); return n < 10 ? null : new Promise((r) => setTimeout(r, Math.min(500 * 2 ** (n - 10), 8000))) }
 /** 맞으면 사용자 id, 틀리면 null, 너무 많이 틀렸으면 'wait' */
@@ -51,7 +53,7 @@ const attach = (user, who) => acc.prepare('insert into identities values(?,?,?,?
 export const enterWith = (who, ip) => tx(() => { const u = identity(who); if (u) return u; if (!canJoin()) return { no: 'closed' }; if (joins.full(ip)) return { no: 'wait' }; joins.hit(ip); const id = addUser({ name: who.name }); attach(id, who); return id })
 export const linkTo = (user, who) => tx(() => { const u = identity(who); if (u) return u === user ? null : { no: 'taken' }; if (acc.prepare('select 1 from identities where provider=? and user=?').get(who.provider, user)) return { no: 'one' }; attach(user, who); return null })
 export const unlink = (user, provider) => tx(() => { const left = acc.prepare('select provider from identities where user=? and provider<>?').all(user, provider); if (!userOf(user).pw && !left.some((x) => providers().some((p) => p.id === x.provider))) refuse(400, '로그인할 방법이 하나는 있어야 합니다. 비밀번호를 먼저 정해 주세요.'); acc.prepare('delete from identities where user=? and provider=?').run(user, provider) })
-export function account(user) { const u = userOf(user), l = acc.prepare('select provider, label from identities where user=?').all(user); return { id: user, name: u.name, login: u.login, password: !!u.pw, social: [...new Set([...providers().map((p) => p.id), ...l.map((x) => x.provider)])].map((id) => ({ id, on: l.find((x) => x.provider === id)?.label ?? null, ready: providers().some((p) => p.id === id) })) } }
+export function account(user) { const u = userOf(user), l = acc.prepare('select provider, label from identities where user=?').all(user); return { id: user, owner: user === OWNER, name: u.name, login: u.login, password: !!u.pw, social: [...new Set([...providers().map((p) => p.id), ...l.map((x) => x.provider)])].map((id) => ({ id, on: l.find((x) => x.provider === id)?.label ?? null, ready: providers().some((p) => p.id === id) })) } }
 /** 이메일이나 비밀번호를 바꾼다. 비밀번호가 바뀌면 다른 기기와 MCP 연결이 끊긴다. */
 export async function change(user, { login, password, current }, ip) {
   const u = userOf(user), to = tidyLogin(login)
@@ -60,8 +62,45 @@ export async function change(user, { login, password, current }, ip) {
   if (password ? !goodPassword(password) : !u.pw) refuse(400, '비밀번호는 10자 이상으로 정해 주세요')
   const pw = password ? await seal(password) : u.pw
   // 확인하는 사이 다른 요청이 비밀번호나 이메일을 바꿨으면 되돌리지 않고 멈춘다
-  tx(() => { const c = userOf(user), b = byLogin(to); if (c.pw !== u.pw || c.login !== u.login) refuse(409, '그사이 계정이 바뀌었습니다. 다시 해주세요.'); if (b && b.id !== user) refuse(409, '이미 가입한 이메일입니다'); acc.prepare('update users set login=?, pw=? where id=?').run(to, pw, user); if (password) acc.prepare('delete from tokens where user=?').run(user) })
+  tx(() => { const c = userOf(user), b = byLogin(to); if (c.pw !== u.pw || c.login !== u.login) refuse(409, '그사이 계정이 바뀌었습니다. 다시 해주세요.'); if (b && b.id !== user) refuse(409, '이미 가입한 이메일입니다'); acc.prepare('update users set login=?, pw=? where id=?').run(to, pw, user); acc.prepare(password ? 'delete from tokens where user=?' : "delete from tokens where user=? and kind='reset'").run(user) })
   return !!password
+}
+
+const RESET = 18e5
+/** 비밀번호를 다시 정할 주소를 메일로 보낸다. 가입한 주소인지 알 수 없게 답은 늘 같고, 메일은 기다리지 않는다. */
+export function forgot(login, origin, ip) {
+  login = tidyLogin(login)
+  if (!canMail()) refuse(503, '이 서버는 메일을 보내지 않습니다')
+  if (!goodLogin(login)) refuse(400, '이메일 주소를 확인해 주세요')
+  if (lost.full(ip)) refuse(429, '너무 많이 시도했습니다. 잠시 뒤에 다시 해주세요.')
+  lost.hit(ip); if (mails.full(login)) return
+  // 소셜로만 가입한 사람은 이메일로 로그인하지 않으므로, 어디로 들어가는지 알려 준다
+  const u = byLogin(login), names = providers(), ways = [...new Set(acc.prepare('select provider from identities where user=? or lower(label)=?').all(u?.id ?? '', login).map((x) => names.find((p) => p.id === x.provider)?.name).filter(Boolean))]
+  if (!u && !ways.length) return
+  mails.hit(login)
+  const text = ['GPS 로그인 방법을 찾아 달라는 요청을 받았습니다.', ways.length && `이 주소로 연결된 소셜 로그인: ${ways.join(', ')}`, u && `아래 주소에서 새 비밀번호를 정하세요. 30분 동안 한 번만 쓸 수 있습니다.\n${new URL('/auth/reset?token=' + issue('reset', RESET, u.id), origin).href}`, '요청한 적이 없으면 이 메일을 무시하세요. 바뀌는 것은 없습니다.'].filter(Boolean).join('\n\n')
+  send(login, 'GPS 로그인 방법 찾기', text).catch((e) => console.error('메일 보내기 실패', e.code ?? '', e.responseCode ?? ''))
+}
+const resetForm = (token, err) => page(`<h1>새 비밀번호를 정하세요</h1><p>바꾸면 모든 기기와 MCP 연결에서 로그아웃됩니다.</p>${err ? `<p class="e" role="alert">${esc(err)}</p>` : ''}<form method="post" action="/auth/reset"><input type="hidden" name="token" value="${esc(token)}"><input type="password" name="password" aria-label="새 비밀번호 (10자 이상)" placeholder="새 비밀번호 (10자 이상)" autocomplete="new-password" minlength="10" maxlength="500" required autofocus><button>비밀번호 바꾸기</button></form>`)
+const stale = (res) => res.status(400).send(page('<h1>이미 썼거나 만료된 주소입니다</h1><p>로그인 화면에서 메일을 다시 받아 주세요.</p><a class="b" href="/">GPS 열기</a>'))
+export const resetPage = (req, res) => { const t = String(req.query.token ?? ''); look(t, 'reset') ? res.send(resetForm(t)) : stale(res) }
+export async function reset(req, res) {
+  const t = String(req.body?.token ?? ''), p = req.body?.password
+  if (turns.full(req.ip)) return res.status(429).send(page('<h1>너무 많이 시도했습니다</h1><p>잠시 뒤에 다시 해주세요.</p>'))
+  turns.hit(req.ip); if (!look(t, 'reset')) return stale(res)
+  if (!goodPassword(p)) return res.status(400).send(resetForm(t, '비밀번호는 10자 이상으로 정해 주세요'))
+  const pw = await seal(p)
+  const done = tx(() => { const r = look(t, 'reset'); if (!r) return false; acc.prepare('update users set pw=? where id=?').run(pw, r.user); acc.prepare('delete from tokens where user=?').run(r.user); return true })
+  done ? res.send(page('<h1>비밀번호를 바꿨습니다</h1><p>새 비밀번호로 로그인하세요.</p><a class="b" href="/">GPS 열기</a>')) : stale(res)
+}
+/** 계정과 그 사람의 글, 파일, 이력, 백업을 모두 지운다. 되돌릴 수 없다. */
+export async function close(user, { current, sure }, ip) {
+  const u = userOf(user)
+  if (user === OWNER) refuse(403, '서버 주인의 계정은 지울 수 없습니다')
+  if (sure !== true) refuse(400, '지울지 다시 확인해 주세요')
+  if (u.pw) { const r = await checkPassword(u.login, current, ip); if (r === 'wait') refuse(429, '너무 많이 시도했습니다. 15분 뒤에 다시 해주세요.'); if (r !== user) refuse(403, '지금 비밀번호가 맞지 않습니다') }
+  dropUser(user); for (const [k, v] of codes) if (v.user === user) codes.delete(k)
+  erase(user)
 }
 
 export const issue = (kind, ms, user, client = null) => { const t = rand(); acc.prepare('insert into tokens values(?,?,?,?,?)').run(hash(t), user, kind, client, Date.now() + ms); return t }

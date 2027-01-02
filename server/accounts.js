@@ -35,6 +35,9 @@ if (!userOf(OWNER) && existsSync(old)) {
   } finally { d.close() }
 }
 
+/** 공개 링크는 주인만 비운다. 링크를 아는 남이 같은 값을 적어 자기 글을 걸지 못하게 한다. */
+export const dropUser = (id) => tx(() => { acc.prepare("update pubs set user='' where user=?").run(id); for (const t of ['tokens', 'identities']) acc.prepare(`delete from ${t} where user=?`).run(id); acc.prepare('delete from users where id=?').run(id) })
+
 // 공개 링크가 누구의 것인지. 먼저 쓴 사람의 것이고, 남이 같은 값을 적어도 바뀌지 않는다.
 export const pubUser = (t) => acc.prepare('select user from pubs where token=?').get(t)?.user
 export const pubOn = (t, user) => acc.prepare('insert or ignore into pubs values(?,?)').run(t, user)

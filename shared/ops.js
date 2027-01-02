@@ -14,17 +14,30 @@ const KEEP = ['type', 'title', 'icon', 'cover', 'accent', 'status', 'date', 'day
 const swap = (v, m) => typeof v === 'string' ? m.get(v) ?? v : Array.isArray(v) ? v.map((w) => swap(w, m)) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, w]) => [k, swap(w, m)])) : v
 const clone = (x, m, over) => { const s = {}; for (const k of KEEP) if (x[k] !== undefined) s[k] = x[k]; s.blocks = remap(fresh(s.blocks), m); s.props = remap(s.props ?? {}, m); for (const k in s.props) if (Array.isArray(s.props[k])) s.props[k] = s.props[k].map((v) => m.get(v) ?? v); if (s.parent && m.has(s.parent)) s.parent = m.get(s.parent); if (s.sub && m.has(s.sub)) s.sub = m.get(s.sub); if (s.tplDefault) s.tplDefault = m.get(s.tplDefault) ?? null; if (s.schema) s.schema = swap(s.schema, m); if (s.views) s.views = swap(s.views.map(({ pub, ...v }) => v), m); const now = Date.now(); return { ...s, createdAt: now, updatedAt: now, ...over } }
 const uids = (db, set, ctx, plus = 0) => { for (const p of db?.schema ?? []) if (p.type === 'uid') set.props = { ...set.props, [p.id]: nextUid(db, p, ctx) + plus }; return set }
+// 페이지로 되돌린 것은 받은 번호를 갖고 있다. 사본은 가져가지 않고, 유형을 정할 때 새로 받는다.
+const bare = (props, ctx) => { const no = new Set((ctx.get('gps')?.schema ?? []).filter((p) => p.type === 'uid').map((p) => p.id)); return Object.fromEntries(Object.entries(props ?? {}).filter(([k]) => !no.has(k))) }
+const copy = (i, m, ctx, over = {}) => { const s = clone(ctx.raw(i), m, over); return over.props ? s : { ...s, props: bare(s.props, ctx) } }
 export function duplicate(id, ctx, over = {}) {
   const x = ctx.get(id); if (!x) throw new Error('복제할 항목이 없어요'); const ids = [id, ...family(id, ctx)], m = new Map(ids.map((i) => [i, ctx.newId()]))
   const sib = ctx.every().filter((y) => !y.deletedAt && y.parent === x.parent && y.order > x.order).map((y) => y.order), next = sib.length ? Math.min(...sib) : x.order + 2
-  return ids.map((i) => ({ id: m.get(i), set: clone(ctx.raw(i), m, i === id ? uids(ctx.get(dbIdOf(x, ctx)), { title: x.title ? x.title + ' 사본' : '', order: (x.order + next) / 2, props: remap(x.props ?? {}, m), ...over }, ctx) : {}) }))
+  return ids.map((i) => ({ id: m.get(i), set: copy(i, m, ctx, i === id ? uids(ctx.get(dbIdOf(x, ctx)), { title: x.title ? x.title + ' 사본' : '', order: (x.order + next) / 2, props: bare(remap(x.props ?? {}, m), ctx), ...over }, ctx) : {}) }))
 }
 // 데이터베이스에 새 페이지. 템플릿이 있으면 그 내용으로 시작한다.
 export function addRow(db, ctx, { set = {}, tpl, id = ctx.newId(), plus = 0 } = {}) {
   const t = tpl === null ? null : ctx.raw(tpl ?? db.tplDefault), gps = db.id === 'gps', now = Date.now(), first = { status: ['goal', 'system'].includes(set.type) ? 'doing' : 'todo' }, base = { type: gps ? 'plan' : 'page', title: '', order: now + plus, createdAt: now, updatedAt: now, ...(!gps && { parent: db.id }), blocks: [], props: {} }
   if (!t || t.deletedAt) return [{ id, set: uids(db, { ...base, ...(gps && first), ...set, props: { ...set.props } }, ctx, plus) }]
   const kids = family(t.id, ctx), m = new Map([[t.id, id], ...kids.map((i) => [i, ctx.newId()])]), c = clone(t, m, {}); delete c.every
-  return [{ id, set: uids(db, { ...c, ...base, type: c.type, blocks: c.blocks, title: c.title, ...(gps && { parent: null, ...(set.type && set.type !== t.type && first) }), ...set, props: { ...c.props, ...set.props }, tpl: false }, ctx, plus) }, ...kids.map((i) => ({ id: m.get(i), set: clone(ctx.raw(i), m, {}) }))]
+  return [{ id, set: uids(db, { ...c, ...base, type: c.type, blocks: c.blocks, title: c.title, ...(gps && { parent: null, ...(set.type && set.type !== t.type && first) }), ...set, props: { ...c.props, ...set.props }, tpl: false }, ctx, plus) }, ...kids.map((i) => ({ id: m.get(i), set: copy(i, m, ctx) }))]
+}
+// 페이지를 목표, 계획, 시스템, 고민으로 정한다. 목표 아래에 있었거나 목표를 보다가 만들었으면 그 목표에 잇는다.
+export function become(x, type, ctx, goal) {
+  // 직접 바꾼 상태는 유형을 다시 정해도 지킨다
+  const first = (t) => ['goal', 'system'].includes(t) ? 'doing' : 'todo'
+  const up = [x.parent, goal].map((i) => i && ctx.get(i)).filter((y) => y?.type === 'goal' && y.id !== x.id).map((y) => y.id)
+  const set = uids(ctx.get('gps'), { type, status: isGps(x) && x.status !== first(x.type) ? x.status : first(type), parent: null, links: type === 'goal' ? x.links ?? [] : [...new Set([...(x.links ?? []), ...up])], props: { ...x.props } }, ctx)
+  // 이미 받은 번호는 종류를 바꿔도 그대로 둔다
+  for (const [k, v] of Object.entries(x.props ?? {})) if (v !== null && v !== undefined) set.props[k] = v
+  return [{ id: x.id, set }]
 }
 export function setValues(x, db, vals, ctx) {
   const out = new Map(); for (const [pid, v] of Object.entries(vals)) { const p = propOf(db, pid); if (!p) continue; const cur = out.get(x.id) ? { ...x, ...out.get(x.id) } : x; for (const w of write(cur, p, v, ctx)) out.set(w.id, { ...out.get(w.id), ...w.set }) } return [...out].map(([id, set]) => ({ id, set }))

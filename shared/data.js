@@ -89,7 +89,9 @@ function pass(x, r, db, ctx) {
   if (k === 'date') { if (!isDate(v)) return false; const [a, b] = span(r.v), s = v.s.slice(0, 10), e = (v.e ?? v.s).slice(0, 10); return { is: s <= b && e >= a, within: s <= b && e >= a, before: s < a, after: s > b, onbefore: s <= b, onafter: s >= a }[c] ?? true }
   const a = show(v, p, ctx).toLowerCase(), b = String(r.v).toLowerCase(); return { has: a.includes(b), hasnt: !a.includes(b), is: a === b, not: a !== b, starts: a.startsWith(b), ends: a.endsWith(b) }[c] ?? true
 }
-export const match = (x, f, db, ctx) => !f?.rules?.length || (f.op === 'or' ? f.rules.some((r) => r.rules ? match(x, r, db, ctx) : pass(x, r, db, ctx)) : f.rules.every((r) => r.rules ? match(x, r, db, ctx) : pass(x, r, db, ctx)))
+// 아직 값을 고르지 않았거나 속성이 지워진 조건은 없는 것으로 친다
+const ready = (r, db) => { if (r.rules) return r.rules.some((q) => ready(q, db)); const p = propOf(db, r.p); return !!p && (r.c === 'empty' || r.c === 'filled' || condKind(p) === 'checkbox' || !(r.v === undefined || r.v === null || r.v === '' || (Array.isArray(r.v) && !r.v.length))) }
+export const match = (x, f, db, ctx) => { const l = f?.rules?.filter((r) => ready(r, db)) ?? [], on = (r) => r.rules ? match(x, r, db, ctx) : pass(x, r, db, ctx); return !l.length || (f.op === 'or' ? l.some(on) : l.every(on)) }
 export function sorted(rows, sorts, db, ctx) {
   const s = (sorts ?? []).map((o) => ({ p: propOf(db, o.p), d: o.dir === 'desc' ? -1 : 1 })).filter((o) => o.p); if (!s.length) return rows
   const keys = new Map(rows.map((x) => [x, s.map((o) => key(read(x, o.p, ctx), o.p, ctx))]))
@@ -100,15 +102,17 @@ export function query(db, view, ctx, more = {}) {
   if (q) { const ps = propsOf(db).filter((p) => !['files', 'button'].includes(p.type)); r = r.filter((x) => ps.some((p) => show(read(x, p, ctx), p, ctx).toLowerCase().includes(q))) }
   return sorted(r, view?.sorts, db, ctx)
 }
+// 숨긴 묶음을 가리키는 값들. 숫자 묶음은 예전에 ₩1,000처럼 보이는 글자로 저장했다.
+export const hideKeys = (p, g) => p?.type === 'number' ? [g.id, g.name] : [g.id]
 // 묶기: [{ id, name, color, rows }]
 export function grouped(rows, pid, db, ctx, v = {}) {
   const p = propOf(db, pid); if (!p) return [{ id: '', name: '', rows }]
   const out = new Map(), add = (id, name, x, color) => { let g = out.get(id); if (!g) out.set(id, g = { id, name, color, rows: [] }); if (x) g.rows.push(x) }
   if (p.options) p.options.forEach((o) => add(o.id, o.name, null, o.color)); if (p.type === 'checkbox') { add('true', '체크됨'); add('false', '체크 안 됨') }
-  for (const x of rows) { const r = read(x, p, ctx); if (blank(r) && p.type !== 'checkbox') add('', `${p.name} 없음`, x); else if (p.type === 'relation') r.forEach((i) => add(i, nameOf(ctx.get(i)), x)); else if (p.type === 'multi') r.forEach((i) => add(i, optOf(p, i)?.name ?? i, x)); else if (p.type === 'checkbox') add(String(r), '', x); else if (p.options) add(r, r, x); else if (isDate(r)) { const m = v.by === 'day' ? r.s.slice(0, 10) : v.by === 'year' ? r.s.slice(0, 4) : r.s.slice(0, 7); add(m, m.length === 7 ? `${m.slice(0, 4)}년 ${+m.slice(5)}월` : m.length === 4 ? m + '년' : dateText({ s: m }), x) } else { const t = show(r, p, ctx); add(t, t, x) } }
+  for (const x of rows) { const r = read(x, p, ctx); if (blank(r) && p.type !== 'checkbox') add('', `${p.name} 없음`, x); else if (p.type === 'relation') r.forEach((i) => add(i, nameOf(ctx.get(i)), x)); else if (p.type === 'multi') r.forEach((i) => add(i, optOf(p, i)?.name ?? i, x)); else if (p.type === 'checkbox') add(String(r), '', x); else if (p.options) add(r, r, x); else if (isDate(r)) { const m = v.by === 'day' ? r.s.slice(0, 10) : v.by === 'year' ? r.s.slice(0, 4) : r.s.slice(0, 7); add(m, m.length === 7 ? `${m.slice(0, 4)}년 ${+m.slice(5)}월` : m.length === 4 ? m + '년' : dateText({ s: m }), x) } else { const t = show(r, p, ctx); add(p.type === 'number' ? String(r) : t, t, x) } }
   let g = [...out.values()]; if (!p.options && p.type !== 'checkbox') g.sort((a, b) => a.id === '' ? 1 : b.id === '' ? -1 : a.id.localeCompare(b.id, 'ko', { numeric: true })); else if (out.has('')) g = [out.get(''), ...g.filter((x) => x.id !== '')]
   const ord = v.order ?? []; if (ord.length) g.sort((a, b) => { const i = ord.indexOf(a.id), j = ord.indexOf(b.id); return (i < 0 ? 999 : i) - (j < 0 ? 999 : j) })
-  const hide = new Set(v.hide ?? []); return g.filter((x) => !hide.has(x.id) && (!v.noEmpty || x.rows.length))
+  const hide = new Set(v.hide ?? []); return g.filter((x) => !hideKeys(p, x).some((k) => hide.has(k)) && (!v.noEmpty || x.rows.length))
 }
 // 값 쓰기: 바뀔 항목들의 set을 준다. 시스템 속성과 반대쪽 관계형도 처리한다.
 export function write(x, p, v, ctx) {
@@ -125,7 +129,7 @@ export function defaults(db, view, ctx, more = []) {
   const x = { id: '', props: {}, links: [], days: [] }, set = {}
   const put = (p, v) => { for (const w of write({ ...x, ...set, props: { ...set.props } }, p, v, { ...ctx, linked: () => set.links ?? [] })) if (w.id === '') Object.assign(set, w.set) }
   if (view?.filter && view.filter.op !== 'or') for (const r of view.filter.rules) { const p = !r.rules && propOf(db, r.p); if (!p || FIXED.has(p.type) || p.back) continue; const k = condKind(p), v = Array.isArray(r.v) ? r.v[0] : r.v; if (k === 'checkbox') put(p, !!(r.v ?? true)); else if (v === undefined || v === '') continue; else if (k === 'select' && r.c === 'is') put(p, v); else if (k === 'multi' && r.c === 'has') put(p, [v]); else if (k === 'date' && ['is', 'within', 'onafter', 'onbefore'].includes(r.c)) put(p, { s: span(v)[0] }); else if (k === 'number' && r.c === 'is') put(p, +v); else if (k === 'text' && r.c === 'is') put(p, v) }
-  for (const [pid, gid] of more) { const p = propOf(db, pid); if (!p || FIXED.has(p.type) || p.back || gid === '') continue; put(p, ['multi', 'relation'].includes(p.type) ? [gid] : p.type === 'checkbox' ? gid === 'true' : p.type === 'date' ? { s: gid.length === 4 ? gid + '-01-01' : gid.length === 7 ? gid + '-01' : gid } : p.type === 'number' ? parseFloat(gid) : gid) }
+  for (const [pid, gid] of more) { const p = propOf(db, pid); if (!p || FIXED.has(p.type) || p.back || gid === '') continue; put(p, ['multi', 'relation'].includes(p.type) ? [gid] : p.type === 'checkbox' ? gid === 'true' : p.type === 'date' ? { s: gid.length === 4 ? gid + '-01-01' : gid.length === 7 ? gid + '-01' : gid } : p.type === 'number' ? +gid : gid) }
   return set
 }
 // 알림: 날짜 속성과 글 속 날짜에 걸린 것. r은 몇 분 전인지, 시각이 없으면 아침 9시.
@@ -135,5 +139,6 @@ export function reminders(x, ctx) {
   const walk = (v) => { if (Array.isArray(v)) v.forEach(walk); else if (v && typeof v === 'object') { if (v.type === 'date') add(v.props); walk(v.content); walk(v.children); walk(v.rows); walk(v.cells) } }; walk(x.blocks); return out
 }
 // 버튼: 누르면 할 일들을 { confirm, puts, creates, open, blocks }로 푼다
-export const nextUid = (db, p, ctx) => Math.max(0, ...ctx.rows(db.id).map((x) => x.props?.[p.id] ?? 0)) + 1
+// 휴지통에 있는 것의 번호도 피한다. 되살렸을 때 번호가 겹치지 않아야 한다.
+export const nextUid = (db, p, ctx) => ctx.every().reduce((m, x) => (db.id === 'gps' ? isGps(x) : x.parent === db.id) ? Math.max(m, x.props?.[p.id] ?? 0) : m, 0) + 1
 export { isDate, toDate, fromDate, str }

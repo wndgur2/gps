@@ -8,7 +8,7 @@
     "build": "vite build",
     "preview": "vite preview --host 127.0.0.1 --port 5199",
     "serve": "node server/index.js",
-    "check": "node server/test.js && node --no-warnings test/editor.mjs",
+    "check": "node server/test.js && node --no-warnings test/editor.mjs && node test/shared.mjs",
     "speed": "vite build && node --no-warnings test/speed.mjs",
     "check:ui": "vite build && node --no-warnings test/ui.mjs && node --no-warnings test/features.mjs"
   },

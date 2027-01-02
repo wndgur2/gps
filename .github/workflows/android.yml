@@ -1,10 +1,10 @@
-name: emulator
+name: android
 on:
-  push:
-    branches: ['claude/project-thread-3jcgkn']
+  pull_request:
+    paths: ['android/**', 'test/emulator.mjs', '.github/workflows/android.yml']
 permissions:
   contents: read
-concurrency: { group: 'emulator-${{ github.ref }}', cancel-in-progress: true }
+concurrency: { group: 'android-${{ github.ref }}', cancel-in-progress: true }
 jobs:
   check:
     runs-on: ubuntu-latest

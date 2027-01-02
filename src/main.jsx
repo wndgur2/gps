@@ -88,7 +88,7 @@ const due = new WeakMap(), pad = (n) => String(n).padStart(2, '0'), now = () => 
 let seen = now(); const ring = async () => { const t = now(); if (localStorage.bell !== '1' || t === seen || !('Notification' in window) || Notification.permission !== 'granted') return void (seen = t); const from = seen; seen = t; for (const x of ctx.every()) { if (x.deletedAt) continue; let l = due.get(x); if (!l) due.set(x, l = reminders(x, ctx)); for (const r of l) if (r.at > from && r.at <= t) { const o = { body: '알림', tag: r.id + r.at, icon: '/icon.svg' }; try { const n = new Notification(r.title, o); n.onclick = () => { window.focus(); location.hash = r.id } } catch { (await navigator.serviceWorker?.getRegistration())?.showNotification(r.title, o) } } } }
 if (!window.GPSAndroid) setInterval(ring, 20000)
 // 안드로이드 위젯은 서버 값을 읽으므로, 다 올라간 뒤 새로 고치라고 알린다
-let busy = false; onState(() => { const s = getState(); if (s === 'busy') busy = true; else if (s === 'ok' && busy) { busy = false; window.GPSAndroid?.refresh?.() } })
+let busy = false; onState(() => { const s = getState(); if (s === 'busy') busy = true; else if (s === 'ok' && busy) { busy = false; (window.GPSAndroid ?? window.GPSApple)?.refresh?.() } })
 if (localStorage.theme) document.documentElement.dataset.theme = localStorage.theme
 if (coarse) document.documentElement.classList.add('touch')
 // 편집기는 첫 화면을 그린 뒤 미리 불러 둔다

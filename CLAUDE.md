@@ -3,7 +3,7 @@
 Goal, Plan, System을 담는 앱. 계정마다 데이터가 나뉨.
 
 - 기능이나 화면을 바꾸기 전에 [docs/intent.md](docs/intent.md) 읽기
-- 실행과 배포: [README.md](README.md), [android/README.md](android/README.md)
+- 실행과 배포: [README.md](README.md), [android/README.md](android/README.md), [apple/README.md](apple/README.md)
 - 해 볼 만한 것: [docs/backlog.md](docs/backlog.md)
 
 ## 규칙
@@ -23,5 +23,5 @@ Goal, Plan, System을 담는 앱. 계정마다 데이터가 나뉨.
 3. PC와 폰 너비, 밝은 화면과 어두운 화면 확인
 4. 버그는 검사에 추가
 5. 커밋, 푸시, 배포, 공개 주소 확인
-6. 안드로이드 코드를 바꿨으면 버전을 올려 APK 빌드
+6. 안드로이드 코드를 바꿨으면 버전을 올려 APK 빌드. 애플 코드를 바꿨으면 아이폰과 Mac 모두 검사
 7. 결정이 바뀌면 `docs/intent.md` 수정

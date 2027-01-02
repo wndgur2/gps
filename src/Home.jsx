@@ -35,12 +35,14 @@ const SECTION = {
   soon: (p) => { const l = planList((x) => x.type === 'plan' && x.date && x.date.slice(0, 10) > today(), byDate); return <Rows {...p} ids={l().slice(0, 8)} none="날짜를 정한 계획이 여기에 나와요." /> },
   worry: (p) => { const l = createMemo(() => ids(items().filter((x) => x.type === 'worry' && x.status !== 'done' && alive(x)))); return <Rows {...p} ids={l()} none="적어 둔 고민이 없어요." /> },
   fav: (p) => { const l = createMemo(() => ids(items().filter((x) => x.fav).sort((a, b) => a.fav - b.fav))); return <Rows {...p} ids={l()} none="페이지에서 별을 누르면 여기에 모여요." /> },
-  recent: (p) => { const l = createMemo(() => ids([...items()].sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 8))); return <Rows {...p} ids={l()} none="아직 고친 것이 없어요." /> },
+  // items()는 제목이나 글만 바뀌면 그대로라서, 고친 시각은 항목마다 읽는다
+  recent: (p) => { const l = createMemo(() => ids(items().map((x) => find(x.id) ?? x).sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 8))); return <Rows {...p} ids={l()} none="아직 고친 것이 없어요." /> },
 }
 const shown = () => homeOf(find('gps'))
 function Edit() {
-  const set = (home) => update('gps', { home }), move = (k, n) => { const l = [...shown()], i = l.indexOf(k); l.splice(i, 1); l.splice(i + n, 0, k); set(l) }, rest = () => Object.keys(HOME).filter((k) => !shown().includes(k))
-  return <div class="hed"><Show when={shown().length}><h3>보이는 것</h3></Show><ul><For each={shown()}>{(k, i) => <li><span>{HOME[k]}</span><IconBtn label={`${HOME[k]} 위로`} d={ic.up} off={!i()} onClick={() => move(k, -1)} /><IconBtn label={`${HOME[k]} 아래로`} d={ic.down} off={i() === shown().length - 1} onClick={() => move(k, 1)} /><IconBtn label={`${HOME[k]} 빼기`} d={ic.x} onClick={() => set(shown().filter((j) => j !== k))} /></li>}</For></ul>
+  // 누른 버튼이 사라져도 키보드와 Esc가 이 창에 남게 한다
+  let box; const set = (home) => { update('gps', { home }); setTimeout(() => box?.isConnected && !box.contains(document.activeElement) && box.focus()) }, move = (k, n) => { const l = [...shown()], i = l.indexOf(k); l.splice(i, 1); l.splice(i + n, 0, k); set(l) }, rest = () => Object.keys(HOME).filter((k) => !shown().includes(k))
+  return <div class="hed" ref={box} tabindex="-1"><Show when={shown().length}><h3>보이는 것</h3></Show><ul><For each={shown()}>{(k, i) => <li><span>{HOME[k]}</span><IconBtn label={`${HOME[k]} 위로`} d={ic.up} off={!i()} onClick={() => move(k, -1)} /><IconBtn label={`${HOME[k]} 아래로`} d={ic.down} off={i() === shown().length - 1} onClick={() => move(k, 1)} /><IconBtn label={`${HOME[k]} 빼기`} d={ic.x} onClick={() => set(shown().filter((j) => j !== k))} /></li>}</For></ul>
     <Show when={rest().length}><h3>더 넣을 수 있는 것</h3><div class="opts"><For each={rest()}>{(k) => <button onClick={() => set([...shown(), k])}><I d={ic.plus} /><span>{HOME[k]}</span></button>}</For></div></Show><Show when={find('gps')?.home}><hr /><div class="opts"><button onClick={() => set(null)}><I d={ic.back} /><span>처음 구성으로</span></button></div></Show></div>
 }
 

@@ -1,0 +1,274 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		D4D3E1978FBBF285136D5300 /* GPSWidgets.appex in Embed */ = {isa = PBXBuildFile; fileRef = 4281B96970561F01BA2C83D4; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		431387EB7262E1CFC79B125E = {isa = PBXContainerItemProxy; containerPortal = 46F86FAA6BBF9AC94A7E4595; proxyType = 1; remoteGlobalIDString = 5449723449A2E8CCCE912835; remoteInfo = GPSWidgets; };
+		C0DE00000000000000000008 = {isa = PBXContainerItemProxy; containerPortal = 46F86FAA6BBF9AC94A7E4595; proxyType = 1; remoteGlobalIDString = 49D5BA17492EB33F615643CC; remoteInfo = GPS; };
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		269605D45C104F12CBCDC8FB /* Embed Foundation Extensions */ = {isa = PBXCopyFilesBuildPhase; buildActionMask = 2147483647; dstPath = ""; dstSubfolderSpec = 13; files = (D4D3E1978FBBF285136D5300, ); name = "Embed Foundation Extensions"; runOnlyForDeploymentPostprocessing = 0; };
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		391EFF60A91DF79EC4F68A57 /* GPS.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = GPS.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		4281B96970561F01BA2C83D4 /* GPSWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = GPSWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		89F3B5F04FEA34F822A4BBDE /* GPSTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = GPSTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		831C4BAA8A44083A6434B892 /* Base.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Base.xcconfig; sourceTree = "<group>"; };
+		C0DE00000000000000000002 /* GPSUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = GPSUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		84109CD73EFC74260DEB83C1 /* App */ = {isa = PBXFileSystemSynchronizedRootGroup; path = App; sourceTree = "<group>"; };
+		148E6DEE7298255E805C54FD /* Widget */ = {isa = PBXFileSystemSynchronizedRootGroup; path = Widget; sourceTree = "<group>"; };
+		43657D81E2CD254F8749E6A5 /* Views */ = {isa = PBXFileSystemSynchronizedRootGroup; path = Views; sourceTree = "<group>"; };
+		49C822B948CF712FD516277E /* Shared */ = {isa = PBXFileSystemSynchronizedRootGroup; path = Shared; sourceTree = "<group>"; };
+		823D89E350CD165BDD6A0D65 /* Tests */ = {isa = PBXFileSystemSynchronizedRootGroup; path = Tests; sourceTree = "<group>"; };
+		C0DE00000000000000000003 /* UITests */ = {isa = PBXFileSystemSynchronizedRootGroup; path = UITests; sourceTree = "<group>"; };
+/* End PBXFileSystemSynchronizedRootGroup section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		68D03468278A5A70037A75EF = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		448277C1C1C0EC985A3D8FBE = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		8D271C8B3FE3F512844EC32D = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		C0DE00000000000000000004 = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		63A9F0EA7BB98050796B649E = {isa = PBXGroup; children = (84109CD73EFC74260DEB83C1, 148E6DEE7298255E805C54FD, 43657D81E2CD254F8749E6A5, 49C822B948CF712FD516277E, 823D89E350CD165BDD6A0D65, C0DE00000000000000000003, 2245023265AE4CF87D02C8B6, 86024CAD1E83101D97359D73, ); sourceTree = "<group>"; };
+		2245023265AE4CF87D02C8B6 /* Config */ = {isa = PBXGroup; children = (831C4BAA8A44083A6434B892, ); path = Config; sourceTree = "<group>"; };
+		86024CAD1E83101D97359D73 /* Products */ = {isa = PBXGroup; children = (391EFF60A91DF79EC4F68A57, 4281B96970561F01BA2C83D4, 89F3B5F04FEA34F822A4BBDE, C0DE00000000000000000002, ); name = Products; sourceTree = "<group>"; };
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		49D5BA17492EB33F615643CC /* GPS */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 5C5968B241B9739EE411507A;
+			buildPhases = (45544D15A9B965AB6EBB7A15, 68D03468278A5A70037A75EF, A1E297FC65F9580CB263F9E5, 269605D45C104F12CBCDC8FB, );
+			buildRules = ();
+			dependencies = (2254342BECCEAFBD04538E0A, );
+			fileSystemSynchronizedGroups = (84109CD73EFC74260DEB83C1, 49C822B948CF712FD516277E, );
+			name = GPS;
+			productName = GPS;
+			productReference = 391EFF60A91DF79EC4F68A57;
+			productType = "com.apple.product-type.application";
+		};
+		5449723449A2E8CCCE912835 /* GPSWidgets */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = F6DD38B128848012099F2003;
+			buildPhases = (BF6442BFA2AA4C97F377A62D, 448277C1C1C0EC985A3D8FBE, 6DE6F1D6C3ADCED29C5456FC, );
+			buildRules = ();
+			dependencies = ();
+			fileSystemSynchronizedGroups = (148E6DEE7298255E805C54FD, 43657D81E2CD254F8749E6A5, 49C822B948CF712FD516277E, );
+			name = GPSWidgets;
+			productName = GPSWidgets;
+			productReference = 4281B96970561F01BA2C83D4;
+			productType = "com.apple.product-type.app-extension";
+		};
+		05CD09DE315F148A7DB683C4 /* GPSTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = FDD09AFB9F8FB1FFB50767CE;
+			buildPhases = (DEDBA140A127618F5C385350, 8D271C8B3FE3F512844EC32D, E83FC2C771F93B672C1D980F, );
+			buildRules = ();
+			dependencies = ();
+			fileSystemSynchronizedGroups = (823D89E350CD165BDD6A0D65, 43657D81E2CD254F8749E6A5, 49C822B948CF712FD516277E, );
+			name = GPSTests;
+			productName = GPSTests;
+			productReference = 89F3B5F04FEA34F822A4BBDE;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		C0DE00000000000000000001 /* GPSUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = C0DE00000000000000000009;
+			buildPhases = (C0DE00000000000000000006, C0DE00000000000000000004, C0DE00000000000000000005, );
+			buildRules = ();
+			dependencies = (C0DE00000000000000000007, );
+			fileSystemSynchronizedGroups = (C0DE00000000000000000003, );
+			name = GPSUITests;
+			productName = GPSUITests;
+			productReference = C0DE00000000000000000002;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		46F86FAA6BBF9AC94A7E4595 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {BuildIndependentTargetsInParallel = 1; LastUpgradeCheck = 2600; };
+			buildConfigurationList = E0586C18BD0D956FBFDB62F5;
+			developmentRegion = ko;
+			hasScannedForEncodings = 0;
+			knownRegions = (ko, Base, );
+			mainGroup = 63A9F0EA7BB98050796B649E;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 86024CAD1E83101D97359D73;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (49D5BA17492EB33F615643CC, 5449723449A2E8CCCE912835, 05CD09DE315F148A7DB683C4, C0DE00000000000000000001, );
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		A1E297FC65F9580CB263F9E5 = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		6DE6F1D6C3ADCED29C5456FC = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		E83FC2C771F93B672C1D980F = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		C0DE00000000000000000005 = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		45544D15A9B965AB6EBB7A15 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		BF6442BFA2AA4C97F377A62D = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		DEDBA140A127618F5C385350 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		C0DE00000000000000000006 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		2254342BECCEAFBD04538E0A = {isa = PBXTargetDependency; target = 5449723449A2E8CCCE912835; targetProxy = 431387EB7262E1CFC79B125E; };
+		C0DE00000000000000000007 = {isa = PBXTargetDependency; target = 49D5BA17492EB33F615643CC; targetProxy = C0DE00000000000000000008; };
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		29B9F2BB87B3518D02510CBB /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 831C4BAA8A44083A6434B892;
+			buildSettings = {
+				ENABLE_TESTABILITY = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				DEBUG_INFORMATION_FORMAT = dwarf;
+			};
+			name = Debug;
+		};
+		6ADC21738CEC9560D1401931 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = Config/iOS.entitlements;
+				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = Config/macOS.entitlements;
+				INFOPLIST_FILE = Config/App.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = GPS;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
+				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphone*]" = YES;
+				"INFOPLIST_KEY_UILaunchScreen_Generation[sdk=iphone*]" = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				PRODUCT_BUNDLE_IDENTIFIER = "$(GPS_ID)";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+			};
+			name = Debug;
+		};
+		4125E283C80E681B11A133E2 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = Config/iOS.entitlements;
+				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = Config/macOSWidget.entitlements;
+				INFOPLIST_FILE = Config/Widget.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = GPS;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(GPS_ID).widgets";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+			};
+			name = Debug;
+		};
+		8A46010A23E96AB03FF47107 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				PRODUCT_BUNDLE_IDENTIFIER = "$(GPS_ID).tests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+			};
+			name = Debug;
+		};
+		D8E0DF98279DAF96344343C0 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 831C4BAA8A44083A6434B892;
+			buildSettings = {
+				SWIFT_COMPILATION_MODE = wholemodule;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		B0106E772EAB2FA0E86B09CC /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = Config/iOS.entitlements;
+				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = Config/macOS.entitlements;
+				INFOPLIST_FILE = Config/App.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = GPS;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.productivity";
+				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphone*]" = YES;
+				"INFOPLIST_KEY_UILaunchScreen_Generation[sdk=iphone*]" = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				PRODUCT_BUNDLE_IDENTIFIER = "$(GPS_ID)";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+			};
+			name = Release;
+		};
+		6F7F30458B21D25AC3BF7FDB /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = Config/iOS.entitlements;
+				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = Config/macOSWidget.entitlements;
+				INFOPLIST_FILE = Config/Widget.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = GPS;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(GPS_ID).widgets";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+			};
+			name = Release;
+		};
+		4D8E719B7DCF3F88A6C2D90D /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				PRODUCT_BUNDLE_IDENTIFIER = "$(GPS_ID).tests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+			};
+			name = Release;
+		};
+		C0DE0000000000000000000A /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				PRODUCT_BUNDLE_IDENTIFIER = "$(GPS_ID).uitests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				TEST_TARGET_NAME = GPS;
+			};
+			name = Debug;
+		};
+		C0DE0000000000000000000B /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				PRODUCT_BUNDLE_IDENTIFIER = "$(GPS_ID).uitests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				TEST_TARGET_NAME = GPS;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		E0586C18BD0D956FBFDB62F5 = {isa = XCConfigurationList; buildConfigurations = (29B9F2BB87B3518D02510CBB, D8E0DF98279DAF96344343C0, ); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+		5C5968B241B9739EE411507A = {isa = XCConfigurationList; buildConfigurations = (6ADC21738CEC9560D1401931, B0106E772EAB2FA0E86B09CC, ); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+		F6DD38B128848012099F2003 = {isa = XCConfigurationList; buildConfigurations = (4125E283C80E681B11A133E2, 6F7F30458B21D25AC3BF7FDB, ); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+		FDD09AFB9F8FB1FFB50767CE = {isa = XCConfigurationList; buildConfigurations = (8A46010A23E96AB03FF47107, 4D8E719B7DCF3F88A6C2D90D, ); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+		C0DE00000000000000000009 = {isa = XCConfigurationList; buildConfigurations = (C0DE0000000000000000000A, C0DE0000000000000000000B, ); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+/* End XCConfigurationList section */
+	};
+	rootObject = 46F86FAA6BBF9AC94A7E4595 /* Project object */;
+}

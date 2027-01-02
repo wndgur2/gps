@@ -22,6 +22,8 @@ adb install -r app/build/outputs/apk/release/app-release.apk
 
 ## 검사
 
+`android/`를 고친 PR은 GitHub에서 에뮬레이터로 로그인, 적기, 위젯 체크를 확인합니다(`test/emulator.mjs`). 손으로 볼 때는 아래를 씁니다.
+
 ```bash
 node mock/server.js                       # 가짜 서버(8099). POST /mock 으로 끊김, 거절, 알림을 흉내 낸다
 adb reverse tcp:8099 tcp:8099             # 앱에 http://localhost:8099 를 적고 로그인 누르기

@@ -25,9 +25,16 @@ export async function sync() {
   busy = true; clearTimeout(timer); sent = pend; pend = {}
   try {
     const changes = Object.entries(sent).map(([id, p]) => { const x = hooks.raw(id); return x && { id, set: Object.fromEntries(p.f.map((k) => [k, x[k] ?? null])), known: p.k } }).filter(Boolean)
-    const r = await json('sync', { since: rev, changes })
+    let r, bad = []
+    try { r = await json('sync', { since: rev, changes }) } catch (e) {
+      // 서버가 받지 않는 값이 하나 섞여 있어도 나머지는 올라가게 한 항목씩 보낸다
+      if (e.status !== 400 || changes.length < 2) throw e
+      for (const c of changes) try { r = await json('sync', { since: rev, changes: [c] }) } catch (x) { if (x.status !== 400) throw x; bad.push(c.id) }
+      if (!r) throw e
+    }
+    if (bad.length) pend = merge(Object.fromEntries(bad.map((i) => [i, sent[i]])), pend)
     sent = null; await hooks.apply(r.items); rev = r.rev; await set('rev', rev, kv); await keep(); wait = 1000
-    to(Object.keys(pend).length ? 'busy' : 'ok')
+    to(bad.length ? 'error' : Object.keys(pend).length ? 'busy' : 'ok')
   } catch (e) {
     pend = merge(sent, pend); sent = null
     if (e.status === 401) { es?.close(); to('out') }
@@ -53,4 +60,4 @@ async function join() {
   await keep(); await set('rev', rev, kv); await set('on', true, kv); listen(); await sync()
 }
 export async function login(password) { await json('login', { password }); if (await get('on', kv)) { to('busy'); listen(); await sync() } else await join() }
-export async function logout() { if (Object.keys(pend).length) await sync(); if (Object.keys(pend).length) throw new Error('아직 올리지 못한 내용이 있어 로그아웃하지 않았어요'); await json('logout', {}); es?.close(); state = 'local'; await clear(kv); await hooks.wipe(); location.href = '/' }
+export async function logout() { if (Object.keys(pend).length) await sync(); if (Object.keys(pend).length) throw new Error('아직 올리지 못한 내용이 있어 로그아웃하지 않았어요'); await json('logout', {}); es?.close(); state = 'local'; await clear(kv); await hooks.wipe(); await globalThis.caches?.delete('photos'); location.href = '/' }

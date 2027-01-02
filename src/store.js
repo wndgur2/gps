@@ -14,6 +14,8 @@ const [now, setNow] = createSignal(iso(new Date())), tickDay = () => setNow(iso(
 export const today = now
 setInterval(tickDay, 60000); addEventListener('visibilitychange', tickDay)
 export const name = (x) => x?.title?.trim() || '제목 없음'
+// 이름 뒤에 받침에 맞는 조사를 붙인다. 한글이 아니면 받침이 없는 것으로 읽는다.
+export const josa = (t, a, b) => { const c = t.charCodeAt(t.length - 1) - 0xac00, k = c >= 0 && c < 11172 ? c % 28 : 0; return `'${t}'${k && !(k === 8 && a === '으로') ? a : b}` }
 
 
 // 항목마다 신호를 따로 둔다. 제목 한 글자를 고치면 그 제목을 그리는 곳만 다시 그린다.

@@ -1,0 +1,50 @@
+name: apple
+on:
+  pull_request:
+    paths: ['apple/**', 'android/mock/**', '.github/workflows/apple.yml']
+permissions:
+  contents: read
+concurrency: { group: 'apple-${{ github.ref }}', cancel-in-progress: true }
+jobs:
+  check:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: mac, to: 'platform=macOS,arch=arm64' }
+          - { os: ios, to: 'platform=iOS Simulator,name=iPhone 17,OS=latest' }
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - run: |
+          (node android/mock/server.js 8099 > /tmp/mock.log 2>&1 &) ; curl -fsS --retry 30 --retry-delay 1 --retry-connrefused localhost:8099/mock > /dev/null
+      - if: matrix.os == 'ios'
+        run: |
+          for i in $(seq 30); do U=$(xcrun simctl list devices available | grep -m1 'iPhone 17 (' | grep -oE '[0-9A-F-]{36}') && break; sleep 5; done; xcrun simctl bootstatus "$U" -b > /dev/null
+      - name: 빌드와 검사
+        working-directory: apple
+        env: { TEST_RUNNER_GPS_MOCK: 'http://localhost:8099' }
+        run: |
+          set -o pipefail; xcodebuild test -project GPS.xcodeproj -scheme GPS -destination '${{ matrix.to }}' -derivedDataPath build CODE_SIGNING_ALLOWED=NO -IDEBuildingContinueBuildingAfterErrors=YES 2>&1 | tee /tmp/build.log | grep -E "error:|warning: [^M]|Test Case.*(passed|failed)|\*\* |skipped" | sort -u
+      - if: always()
+        uses: actions/upload-artifact@v5
+        with: { name: 'widgets-${{ matrix.os }}', path: /tmp/gps-shots }
+  app:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - run: |
+          (node android/mock/server.js 8099 > /tmp/mock.log 2>&1 &) ; curl -fsS --retry 30 --retry-delay 1 --retry-connrefused localhost:8099/mock > /dev/null
+      - name: 시뮬레이터 켜기
+        run: |
+          for i in $(seq 30); do U=$(xcrun simctl list devices available | grep -m1 'iPhone 17 (' | grep -oE '[0-9A-F-]{36}') && break; sleep 5; done; xcrun simctl bootstatus "$U" -b > /dev/null; echo "SIM=$U" >> "$GITHUB_ENV"
+      # 홈 화면에 위젯을 놓는 검사(testCheckOnHomeScreen)는 시뮬레이터가 위젯 목록을 늦게 만들면 실패해서 여기서는 돌리지 않는다. Mac에서 직접 돌린다.
+      - name: 로그인하고 첨부 열기
+        working-directory: apple
+        run: |
+          set -o pipefail; xcodebuild test -project GPS.xcodeproj -scheme Home -only-testing:GPSUITests/HomeTests/testAttachmentOpensInApp -destination "id=$SIM" -derivedDataPath build CODE_SIGN_IDENTITY=- 2>&1 | tee /tmp/build.log | grep -E "error:|Test Case|\*\* |^TREE|^ .*label: '" | cut -c1-220
+      - if: always()
+        uses: actions/upload-artifact@v5
+        with: { name: 'app', path: /tmp/gps-home }

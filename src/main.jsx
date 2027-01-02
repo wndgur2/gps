@@ -3,7 +3,8 @@ import { render } from 'solid-js/web'
 import './style.css'
 import { load, items, status, create, update, find, peek, related, opening, text, name, rawOf, restore, trashed, pathOf, ctx, isGps, TYPES } from './store'
 import { I, ic, IconBtn, Cover, Mark, Seg, Toasts, Pops, Confirm, say, use, menu, copyText, closePops, setTheme } from './ui'
-import { login, logout, onState, getState } from './sync'
+import { logout, onState, getState } from './sync'
+import Login, { Other, Account, arrived } from './Login'
 import { reminders, VKINDS } from '../shared/data.js'
 import Page, { setDoc, SECT, PARTS, Tick, When, pageMenu, importInto } from './Page'
 import Side, { Trash } from './Side'
@@ -34,19 +35,14 @@ function Glance(p) {
       <For each={['system', 'worry']}>{(k) => <Part id={p.id} k={k}><ul class={k}><For each={of(k)}>{(i) => { const x = use(i); return <li classList={{ rest: x().status === 'done' || x().status === 'paused' }}><Item x={x()} /></li> }}</For></ul></Part>}</For></div></div>
 }
 
-function Login(p) {
-  const [err, setErr] = createSignal(''), [busy, setBusy] = createSignal(false)
-  const go = async (e) => { e.preventDefault(); setBusy(true); setErr(''); try { await login(new FormData(e.target).get('password')); p.done?.() } catch (r) { setErr(r.message); setBusy(false) } }
-  return <form class="login" onSubmit={go}><h1 class="ds-h1">{p.again ? '다시 로그인해 주세요' : 'GPS'}</h1><Show when={p.again}><p>고친 내용은 이 기기에 남아 있어요. 로그인하면 이어서 올려요.</p></Show><input type="text" name="username" autocomplete="username" value="gps" readonly hidden /><label class="ds-field"><span class="ds-label">비밀번호</span><input class="ds-input" type="password" name="password" autocomplete="current-password" required ref={(el) => setTimeout(() => el.focus())} /></label><Show when={err()}><p role="alert">{err()}</p></Show><button class="ds-btn ds-btn--primary" disabled={busy()} aria-busy={busy()}>열기</button></form>
-}
 const Plain = (p) => <div class="login"><h1 class="ds-h1">{p.t}</h1><p>{p.d}</p><button class="ds-btn ds-btn--primary" onClick={() => location.reload()}>다시 열기</button></div>
 
-const coarse = matchMedia('(pointer:coarse)').matches, narrow = matchMedia('(max-width:760px)'), mac = /Mac/.test(navigator.platform), FIXED = { '': '홈', graph: '그래프', trash: '휴지통' }
+const coarse = matchMedia('(pointer:coarse)').matches, narrow = matchMedia('(max-width:760px)'), mac = /Mac/.test(navigator.platform), FIXED = { '': 'GPS', graph: '그래프', trash: '휴지통' }
 // 주소: #항목, #항목/블록, #gps, #graph, #trash, #search, #new/유형
 const parse = () => { const [a, b] = decodeURIComponent(location.hash.slice(1)).split('/'); return { id: a === 'db' ? 'gps' : a, sub: b ?? null } }
 function App() {
   let main, bye, depth = 0
-  const first = parse(), [id, setId] = createSignal(first.id), [mode, setMode] = createSignal(first.sub ? 'doc' : 'glance'), [focus, setFocus] = createSignal(first.sub), [near, setNear] = createSignal(null), [finding, setFinding] = createSignal(false), [drawer, setDrawer] = createSignal(false), [wide, setWide] = createSignal(localStorage.wide === '1'), [pane, setPane] = createSignal(null), [pane2, setPane2] = createSignal(null)
+  const first = parse(), [id, setId] = createSignal(first.id), [mode, setMode] = createSignal(first.sub ? 'doc' : 'glance'), [focus, setFocus] = createSignal(first.sub), [near, setNear] = createSignal(null), [finding, setFinding] = createSignal(false), [drawer, setDrawer] = createSignal(false), [mine, setMine] = createSignal(arrived === 'account'), [wide, setWide] = createSignal(localStorage.wide === '1'), [pane, setPane] = createSignal(null), [pane2, setPane2] = createSignal(null)
   const x = () => find(id()), open = createMemo(() => x()?.id), isGoal = createMemo(() => x()?.type === 'goal')
   const fresh = (t, o) => create({ type: TYPES[t] ? t : t === 'db' ? 'db' : 'page', ...(TYPES[t] && { status: ['goal', 'system'].includes(t) ? 'doing' : 'todo' }), ...o }).id
   const show = (i, o = {}) => {
@@ -63,7 +59,7 @@ function App() {
   const up = () => { const y = x(); return pathOf(id()).at(-1) ?? (y && isGps(y) && y.type !== 'goal' ? related(id(), 'goal')[0] ?? 'gps' : '') }, back = () => depth > 0 ? history.back() : go(up())
   const add = () => go(fresh('goal'), 'doc'), pops = (e) => { depth = e.state?.d ?? 0; const { id: i, sub } = parse(); show(i, { sub }) }
   const addMenu = (at) => menu(at, [{ t: '페이지', icon: ic.page, f: () => go(fresh('page')) }, { t: '데이터베이스', icon: ic.db, sub: Object.entries(VKINDS).filter(([k]) => k !== 'form').map(([k, t]) => ({ t, f: () => go(makeDb(k).id) })) }, '-', ...Object.entries(TYPES).map(([k, t]) => ({ t, mark: () => <Mark x={{ type: k }} />, f: () => go(fresh(k), 'doc') })), '-', { t: '가져오기', icon: ic.in, f: () => importInto(null, go) }], { label: '새로 만들기', find: false })
-  const settings = (at) => menu(at, () => [{ t: '화면 밝기', icon: ic.eye, sub: [[null, '기기 설정대로'], ['light', '밝게'], ['dark', '어둡게']].map(([k, t]) => ({ t, on: (localStorage.theme ?? null) === k, f: () => setTheme(k) })) }, !window.GPSAndroid && 'Notification' in window && { t: '알림', icon: ic.bell, on: localStorage.bell === '1' && Notification.permission === 'granted', f: bell }, '-', { t: '가져오기', icon: ic.in, f: () => importInto(null, go) }, { t: '모두 내보내기(ZIP)', icon: ic.out, f: () => import('./port').then((m) => m.everything()).catch((e) => say(e.message)) }, { t: 'MCP 주소 복사', icon: ic.link, f: () => copyText(location.origin + '/mcp', 'MCP 주소를 복사했어요') }, ['ok', 'busy', 'off'].includes(status()) && '-', ['ok', 'busy', 'off'].includes(status()) && { t: '로그아웃', icon: ic.x, f: () => bye.showModal() }], { label: '설정', find: false })
+  const settings = (at) => menu(at, () => [{ t: '화면 밝기', icon: ic.eye, sub: [[null, '기기 설정대로'], ['light', '밝게'], ['dark', '어둡게']].map(([k, t]) => ({ t, on: (localStorage.theme ?? null) === k, f: () => setTheme(k) })) }, !window.GPSAndroid && 'Notification' in window && { t: '알림', icon: ic.bell, on: localStorage.bell === '1' && Notification.permission === 'granted', f: bell }, '-', { t: '가져오기', icon: ic.in, f: () => importInto(null, go) }, { t: '모두 내보내기(ZIP)', icon: ic.out, f: () => import('./port').then((m) => m.everything()).catch((e) => say(e.message)) }, { t: 'MCP 주소 복사', icon: ic.link, f: () => copyText(location.origin + '/mcp', 'MCP 주소를 복사했어요') }, ['ok', 'busy', 'off'].includes(status()) && '-', ['ok', 'busy'].includes(status()) && { t: '계정', icon: ic.gear, f: () => setMine(true) }, ['ok', 'busy', 'off'].includes(status()) && { t: '로그아웃', icon: ic.x, f: () => bye.showModal() }], { label: '설정', find: false })
   const bell = async () => { if (localStorage.bell === '1' && Notification.permission === 'granted') { localStorage.bell = '0'; return say('알림을 껐어요') } const ok = await Notification.requestPermission() === 'granted'; localStorage.bell = ok ? '1' : '0'; say(ok ? '이 기기에서 알림을 받아요. 앱이 열려 있을 때 알려요.' : '브라우저에서 알림을 허용해 주세요') }
   const key = (e) => {
     const cmd = e.metaKey || e.ctrlKey, k = e.key.toLowerCase(), typing = e.target.closest?.('.ProseMirror,input,textarea,select')
@@ -79,7 +75,7 @@ function App() {
   createEffect(() => { document.title = x() ? name(x()) : FIXED[id()] ?? 'GPS' }); if (['search', 'new'].includes(first.id)) show(first.id, { sub: first.sub })
   const Bar = (p) => { const y = () => find(p.id) ?? {}, n = () => (y().comments ?? []).filter((c) => !c.to && !c.done).length, star = () => update(p.id, { fav: y().fav ? null : Date.now() }); return <><span class="sp" /><Show when={n()}><button class="btn" onClick={() => p.pane('comments')}><I d={ic.say} />{n()}</button></Show><Show when={p.id !== 'gps'}><IconBtn label={y().fav ? '즐겨찾기에서 빼기' : '즐겨찾기'} class={y().fav ? 'on' : ''} d={ic.star} onClick={star} /></Show><IconBtn label="페이지 메뉴" d={ic.more} onClick={(e) => pageMenu(e.currentTarget, p.id, p.go, { pane: p.pane })} /></> }
   const Path = (p) => <div class="crumbs"><For each={pathOf(p.id).length ? pathOf(p.id) : isGps(find(p.id)) && find(p.id).type !== 'goal' ? related(p.id, 'goal') : []}>{(g) => <><button class="btn" onClick={() => go(g)}><Mark x={find(g)} /><span>{name(find(g))}</span></button></>}</For></div>
-  const TABS = [['', '홈', ic.home], ['gps', 'GPS', ic.db], ['search', '검색', ic.search, () => setFinding(true)], ['new', '새로 만들기', ic.plus, (e) => addMenu(e.currentTarget)], ['menu', '메뉴', ic.menu, () => setDrawer(!drawer())]]
+  const TABS = [['', '목표', ic.grid], ['gps', 'GPS', ic.db], ['search', '검색', ic.search, () => setFinding(true)], ['new', '새로 만들기', ic.plus, (e) => addMenu(e.currentTarget)], ['menu', '메뉴', ic.menu, () => setDrawer(!drawer())]]
   return <div class="app" classList={{ noside: wide(), drawer: drawer() }}><Show when={drawer()}><div class="shade" onClick={() => setDrawer(false)} /></Show>
     <Side cur={id} go={go} search={() => setFinding(true)} addGoal={add} addMenu={addMenu} settings={settings} mac={mac} />
     <main ref={main}><Switch>
@@ -88,16 +84,16 @@ function App() {
         <Show when={open()} keyed>{(i) => <Show when={isGoal() && mode() === 'glance'} fallback={<Page id={i} focus={focus()} go={go} show={pane()} pane={setPane} />}><Glance id={i} go={go} edit={edit} /></Show>}</Show></Match>
       <Match when={id() === 'graph'}><Graph go={go} /></Match><Match when={id() === 'trash'}><Trash go={go} /></Match>
       <Match when={trashed().includes(id())}><div class="page"><h1 class="ds-h1">{name(rawOf(id()))}</h1><p class="note">휴지통에 있는 페이지예요.</p><p class="ask"><button class="ds-btn ds-btn--primary" onClick={() => restore([id()])}>되살리기</button><button class="ds-btn" onClick={() => go('trash')}>휴지통 보기</button></p></div></Match>
-      <Match when={id()}><div class="page"><h1 class="ds-h1">페이지를 찾지 못했어요</h1><p class="note">지워졌거나 주소가 바뀌었어요.</p><p class="ask"><button class="ds-btn ds-btn--primary" onClick={() => go('')}>홈으로 가기</button></p></div></Match>
+      <Match when={id()}><div class="page"><h1 class="ds-h1">페이지를 찾지 못했어요</h1><p class="note">지워졌거나 주소가 바뀌었어요.</p><p class="ask"><button class="ds-btn ds-btn--primary" onClick={() => go('')}>모든 목표 보기</button></p></div></Match>
       <Match when={true}><Home go={go} add={add} wide={wide()} fold={foldSide} /></Match></Switch></main>
     <Show when={near() && find(near().id)}><Show when={near()} keyed>{(n) => <><Show when={n.how === 'center'}><div class="veil" onClick={() => setNear(null)} /></Show><aside class={'peek ' + n.how} aria-label={name(peek(n.id))}><header class="bar"><IconBtn label="닫기" d={ic.x} onClick={() => setNear(null)} /><IconBtn label="전체 화면으로 열기" d={ic.open} onClick={() => go(n.id, 'doc')} /><Bar id={n.id} go={go} pane={setPane2} /></header><Page id={n.id} go={go} show={pane2()} pane={setPane2} /></aside></>}</Show></Show>
     <nav class="tabs" aria-label="아래 메뉴"><For each={TABS}>{([k, t, d, f]) => <button aria-current={id() === k && !drawer() ? 'page' : undefined} aria-expanded={k === 'menu' ? drawer() : undefined} onClick={(e) => f ? f(e) : go(k)}><I d={d} />{t}</button>}</For></nav>
-    <Show when={finding()}><Find go={go} goal={isGoal() ? id() : x() && isGps(x()) ? related(id(), 'goal')[0] : null} close={() => setFinding(false)} /></Show><Show when={status() === 'out'}><div class="again"><Login again /></div></Show>
+    <Show when={finding()}><Find go={go} goal={isGoal() ? id() : x() && isGps(x()) ? related(id(), 'goal')[0] : null} close={() => setFinding(false)} /></Show><Show when={status() === 'out'}><div class="again"><Login again /></div></Show><Show when={status() === 'other'}><div class="again"><Other /></div></Show><Show when={mine() && !['out', 'other'].includes(status())}><Account close={() => setMine(false)} /></Show>
     <dialog class="ds-dialog" ref={bye} closedby="any"><h2>로그아웃할까요?</h2><p>이 기기에서만 지워지고, 서버의 내용은 그대로 있어요.</p><div class="ds-dialog-actions"><button class="ds-btn" onClick={() => bye.close()}>닫기</button><button class="ds-btn ds-btn--primary" onClick={() => { bye.close(); logout().catch((e) => say(e.message)) }}>로그아웃</button></div></dialog><Pops /><Confirm /><Toasts /></div>
 }
 function Root(p) {
   const [h, set] = createSignal(p.how)
-  return <Switch fallback={<App />}><Match when={h() === 'login'}><Login done={() => set('ready')} /></Match><Match when={h() === 'setup'}><Plain t="비밀번호를 먼저 정해 주세요" d="서버에서 비밀번호를 정하면 여기서 로그인할 수 있어요." /></Match><Match when={h() === 'offline'}><Plain t="서버에 연결하지 못했어요" d="이 기기에서 처음 열 때는 인터넷 연결이 필요해요." /></Match></Switch>
+  return <Switch fallback={<App />}><Match when={h() === 'login'}><Login done={() => set('ready')} /></Match><Match when={h() === 'offline'}><Plain t="서버에 연결하지 못했어요" d="이 기기에서 처음 열 때는 인터넷 연결이 필요해요." /></Match></Switch>
 }
 // 알림. 안드로이드 앱에서는 앱이 직접 알린다.
 const due = new WeakMap(), pad = (n) => String(n).padStart(2, '0'), now = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}` }

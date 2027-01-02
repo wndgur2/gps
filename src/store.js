@@ -3,16 +3,12 @@ import { createStore, setMany, values, clear } from 'idb-keyval'
 import * as net from './sync'
 import { textOf } from '../shared/blocks.js'
 
-import { TYPES, KINDS, STATUS, DAYS, GPS, isGps, read, propsOf, dbIdOf, HOME, homeOf } from '../shared/data.js'
+import { TYPES, KINDS, STATUS, DAYS, GPS, isGps, read, propsOf, dbIdOf } from '../shared/data.js'
 import * as ops from '../shared/ops.js'
-export { TYPES, KINDS, STATUS, DAYS, isGps, HOME, homeOf }
+export { TYPES, KINDS, STATUS, DAYS, isGps }
 export const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 export const day = (s) => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d) }
 export const shortDate = (s) => { const d = day(s); return `${d.getMonth() + 1}월 ${d.getDate()}일` }
-// 오늘 날짜. 켜 둔 채 자정을 넘겨도 바뀐다.
-const [now, setNow] = createSignal(iso(new Date())), tickDay = () => setNow(iso(new Date()))
-export const today = now
-setInterval(tickDay, 60000); addEventListener('visibilitychange', tickDay)
 export const name = (x) => x?.title?.trim() || '제목 없음'
 // 이름 뒤에 받침에 맞는 조사를 붙인다. 한글이 아니면 받침이 없는 것으로 읽는다.
 export const josa = (t, a, b) => { const c = t.charCodeAt(t.length - 1) - 0xac00, k = c >= 0 && c < 11172 ? c % 28 : 0; return `'${t}'${k && !(k === 8 && a === '으로') ? a : b}` }
@@ -29,7 +25,7 @@ export const find = (id) => { if (!id) return; const x = cell(id)[0](); return x
 export const peek = (id) => { const x = map.get(id); return x ? x.deletedAt ? undefined : x : id === 'gps' ? GPS : undefined }
 export const rawOf = (id) => map.get(id)
 
-const LIGHT = new Set(['title', 'blocks', 'cover', 'accent', 'updatedAt', 'sample', 'icon', 'font', 'small', 'wide', 'locked', 'comments', 'pub', 'every', 'home']), NET = new Set(['type', 'links', 'parent', 'order', 'deletedAt', 'tpl', 'sync'])
+const LIGHT = new Set(['title', 'blocks', 'cover', 'accent', 'updatedAt', 'sample', 'icon', 'font', 'small', 'wide', 'locked', 'comments', 'pub', 'every']), NET = new Set(['type', 'links', 'parent', 'order', 'deletedAt', 'tpl', 'sync'])
 function place(x) {
   const old = map.get(x.id); map.set(x.id, x); cell(x.id)[1](x)
   let heavy = !old, web = !old; if (old) for (const k in x) if (x[k] !== old[k]) { if (!LIGHT.has(k)) heavy = true; if (NET.has(k)) web = true }
@@ -126,11 +122,11 @@ async function apply(list) {
   if (out.length) { batch(() => out.forEach(([, n]) => place(n))); await setMany(out, db) }
 }
 const fill = (all) => batch(() => { map.clear(); all.forEach((x) => map.set(x.id, x)); for (const [id, c] of cells) c[1](map.get(id)); bump(); bumpNet(); say() })
-const wipe = async () => { clearTimeout(timer); dirty.clear(); await clear(db) }
+const drop = () => { clearTimeout(timer); dirty.clear() }, wipe = async () => { drop(); await clear(db) }
 export async function load() {
   const all = await values(db); if (all.length) fill(all)
   const seed = async () => { const s = samples(); await setMany(s.map((x) => [x.id, x]), db); fill(s) }
-  const how = await net.start({ raw: (id) => map.get(id), every: () => [...map.values()], empty: () => !all.length, apply, wipe,
+  const how = await net.start({ raw: (id) => map.get(id), every: () => [...map.values()], empty: () => !all.length, apply, drop, wipe,
     first: async (list) => { if (list.length) { await wipe(); await setMany(list.map((x) => [x.id, x]), db); fill(list) } else if (!map.size) await seed() } })
   if (how === 'local' && !all.length) await seed()
   return how
@@ -148,6 +144,6 @@ const big = (n) => n > 1048576 ? (n / 1048576).toFixed(1) + 'MB' : Math.max(1, M
 // 사진은 오프라인에서도 넣을 수 있고, 다른 파일은 서버에 바로 올린다
 export async function addFile(f) {
   if (/^image\/(jpeg|png|webp|heic|avif)/.test(f.type)) return { kind: 'image', url: await readImage(f), name: f.name }
-  if (f.size > 1e8) throw new Error('100MB보다 작은 파일만 올릴 수 있어요'); let r; try { r = await fetch('/api/upload?name=' + encodeURIComponent(f.name), { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: f }) } catch { throw new Error('파일을 올리려면 인터넷 연결이 필요해요') }
+  if (f.size > 1e8) throw new Error('100MB보다 작은 파일만 올릴 수 있어요'); let r; try { r = await fetch('/api/upload?name=' + encodeURIComponent(f.name), { method: 'POST', headers: { ...net.mine(), 'Content-Type': 'application/octet-stream' }, body: f }) } catch { throw new Error('파일을 올리려면 인터넷 연결이 필요해요') }
   if (!r.ok || !r.headers.get('content-type')?.includes('json')) throw new Error('파일을 올리지 못했어요'); const { url } = await r.json(); return { kind: f.type.startsWith('image/') ? 'image' : f.type.startsWith('video/') ? 'video' : f.type.startsWith('audio/') ? 'audio' : 'file', url, name: f.name, size: big(f.size) }
 }

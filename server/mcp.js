@@ -3,10 +3,10 @@ import { z } from 'zod'
 import { readFileSync } from 'node:fs'
 import { randomBytes } from 'node:crypto'
 import { join } from 'node:path'
-import { DATA, KINDS, STATUS, all, get, raw, ctx, save, history, version, linked, mentionedIn, newId, keepFile } from './db.js'
+import { filesDir, KINDS, STATUS, all, get, raw, ctx, save, history, version, linked, mentionedIn, newId, keepFile } from './db.js'
 import { toMd, fromMd } from '../shared/md.js'
 import { each, csv, parseCsv, textOf, plainText } from '../shared/blocks.js'
-import { PTYPES, VKINDS, COLORS, CALC, CONDS, WHEN, FIXED, TYPES, isGps, dbIdOf, propsOf, propOf, propByName, optOf, plain, read, show, query, grouped, calc, condKind, isDate, nameOf, match, HOME, homeOf } from '../shared/data.js'
+import { PTYPES, VKINDS, COLORS, CALC, CONDS, WHEN, FIXED, TYPES, isGps, dbIdOf, propsOf, propOf, propByName, optOf, plain, read, show, query, grouped, calc, condKind, isDate, nameOf, match } from '../shared/data.js'
 import { trash, untrash, purge, duplicate, addRow, setValues, press, family, fromTable, become } from '../shared/ops.js'
 import { FUNCTIONS, parse } from '../shared/formula.js'
 import { render, unfurl } from './web.js'
@@ -86,7 +86,7 @@ export function mcp() {
   })
   t('get_item', '항목 읽기', '항목 하나의 본문, 속성, 연결, 하위 페이지를 모두 읽는다. 목표라면 세운 이유, 계획, 시스템, 고민이 한 번에 나온다.', { id }, R, (a) => out(full(live(a.id))))
   t('get_blocks', '블록 읽기', '본문을 블록 단위로 읽는다. edit_blocks에 쓸 블록 id와 색, 접힘 같은 속성까지 나온다.', { id }, R, (a) => out(live(a.id).blocks ?? []))
-  t('get_image', '사진 보기', '본문이나 커버에 있는 /files/ 사진을 본다.', { path: z.string().regex(/^\/files\/[0-9a-f]{40}\.(jpg|jpeg|png|webp|gif)$/) }, R, (a) => { let b; try { b = readFileSync(join(DATA, a.path)) } catch { throw new Error('사진을 찾을 수 없습니다') } return { content: [{ type: 'image', data: b.toString('base64'), mimeType: 'image/' + a.path.split('.').pop().replace('jpg', 'jpeg') }] } })
+  t('get_image', '사진 보기', '본문이나 커버에 있는 /files/ 사진을 본다.', { path: z.string().regex(/^\/files\/[0-9a-f]{40}\.(jpg|jpeg|png|webp|gif)$/) }, R, (a) => { let b; try { b = readFileSync(join(filesDir(), a.path.slice(7))) } catch { throw new Error('사진을 찾을 수 없습니다') } return { content: [{ type: 'image', data: b.toString('base64'), mimeType: 'image/' + a.path.split('.').pop().replace('jpg', 'jpeg') }] } })
   t('get_graph', '연결 그래프', '모든 항목과 그 사이의 연결(link), 언급(mention), 포함(parent)을 준다.', {}, R, () => { const l = all().filter((x) => !x.tpl && !x.sync), e = [], ids = new Set(l.map((x) => x.id)); for (const x of l) { for (const i of x.links ?? []) if (ids.has(i)) e.push([x.id, i, 'link']); if (ids.has(x.parent)) e.push([x.id, x.parent, 'parent']); for (const y of mentionedIn(x.id)) e.push([y.id, x.id, 'mention']) } return out({ nodes: l.map((x) => ({ id: x.id, type: x.type, title: nameOf(x) })), edges: e }) })
 
   // 만들고 고치기
@@ -101,9 +101,6 @@ export function mcp() {
     const x = live(i); let f = fix(a); if (template !== undefined) f.tpl = template; if (recurring !== undefined) f.every = recurring; if (f.type && !isGps(x)) { if (x.type !== 'page' || dbIdOf(x, ctx)) throw new Error('데이터베이스나 그 안의 페이지는 유형을 바꿀 수 없습니다'); f = { ...become(x, f.type, ctx)[0].set, ...f } } if (!Object.keys(f).length && !properties) throw new Error('바꿀 값을 하나 이상 넣어주세요')
     if (properties) { const d = get(dbIdOf({ ...x, ...f }, ctx)); if (!d) throw new Error('이 페이지는 데이터베이스 안에 있지 않습니다'); const ch = edited(d, (db, grow) => setValues({ ...x, ...f }, db, inward(db, properties, grow), ctx)); commit([...(Object.keys(f).length ? [{ id: i, set: f }] : []), ...ch]) } else put(i, f); return out(full(raw(i)))
   })
-  const home = () => { const on = homeOf(get('gps')), row = (k) => ({ id: k, name: HOME[k] }); return out({ shown: on.map(row), available: Object.keys(HOME).filter((k) => !on.includes(k)).map(row) }) }
-  t('get_home', '홈 구성 보기', '앱의 홈 화면에 보이는 것을 순서대로 읽고, 더 놓을 수 있는 것을 본다.', {}, R, home)
-  t('set_home', '홈 구성 바꾸기', '앱의 홈 화면에 보일 것과 순서를 정한다. 넘기지 않은 것은 숨긴다.', { sections: z.array(z.enum(Object.keys(HOME))).max(20).nullable().describe(`보일 것을 순서대로. ${Object.entries(HOME).map(([k, v]) => `${k} ${v}`).join(', ')}. null이면 처음 구성`) }, W, (a) => { put('gps', { home: a.sections }); return home() })
   t('append_body', '본문에 덧붙이기', '본문 끝에 글을 덧붙인다. 있던 글은 건드리지 않는다.', { id, body }, W, (a) => { const x = open(live(a.id)), b = fromMd(a.body); if (!b.length) throw new Error('덧붙일 글이 비어 있습니다'); return out(full(put(x.id, { blocks: [...(x.blocks ?? []), ...b] }))) })
   t('replace_body', '본문 바꾸기', '본문 전체를 새 글로 바꾼다. 사용자가 본문을 고쳐 달라고 했을 때만 쓴다. 이전 본문은 이력에 남는다. 일부만 고칠 때는 edit_blocks가 낫다.', { id, body }, D, (a) => { open(live(a.id)); return out(full(put(a.id, { blocks: fromMd(a.body) }))) })
   t('edit_blocks', '블록 고치기', '블록을 넣고, 고치고, 지우고, 옮긴다. 순서대로 모두 적용하며 하나라도 틀리면 아무것도 바꾸지 않는다.', { id, edits: z.array(z.object({ op: z.enum(['insert', 'update', 'delete', 'move']), block: z.string().optional().describe('update, delete, move할 블록 id'), after: z.string().optional().describe('이 블록 뒤에 넣는다. "start"면 맨 앞, 비우면 맨 뒤'), inside: z.string().optional().describe('이 블록 안쪽 끝에 넣는다(토글, 목록 등)'), body: body.optional().describe('insert할 글 또는 update할 새 글(Markdown)'), blocks: z.array(z.record(z.string(), z.any())).optional().describe('insert할 블록 JSON. get_blocks와 같은 모양'), props: z.record(z.string(), z.any()).optional().describe('update할 블록 속성: checked, textColor, backgroundColor, level, isToggleable, icon, language, width, caption 등') })).min(1).max(100) }, D, (a) => {

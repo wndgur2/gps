@@ -123,9 +123,9 @@ struct StructureView: View {
                         }.fixedSize(horizontal: false, vertical: true).padding(.bottom, 4)
                     }
                     HStack(alignment: .top, spacing: 14) {
-                        part("Plan", !g.plans.isEmpty) { Rail(plans: g.plans) }
+                        part("계획", !g.plans.isEmpty) { Rail(plans: g.plans) }
                         VStack(alignment: .leading, spacing: 8) {
-                            part("System", !g.systems.isEmpty) { marks(family == .systemMedium ? g.systems : Array(g.systems.prefix(4))) }.fixedSize(horizontal: false, vertical: family != .systemMedium)
+                            part("시스템", !g.systems.isEmpty) { marks(family == .systemMedium ? g.systems : Array(g.systems.prefix(4))) }.fixedSize(horizontal: false, vertical: family != .systemMedium)
                             part("고민", !g.worries.isEmpty) { marks(g.worries) }
                         }
                     }.frame(maxHeight: .infinity, alignment: .top)

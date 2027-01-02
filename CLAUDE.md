@@ -1,6 +1,6 @@
 # GPS
 
-Goal, Plan, System을 담는 1인용 앱.
+Goal, Plan, System을 담는 앱. 계정마다 데이터가 나뉨.
 
 - 기능이나 화면을 바꾸기 전에 [docs/intent.md](docs/intent.md) 읽기
 - 실행과 배포: [README.md](README.md), [android/README.md](android/README.md), [apple/README.md](apple/README.md)
@@ -8,7 +8,8 @@ Goal, Plan, System을 담는 1인용 앱.
 
 ## 규칙
 
-- 앱 기능을 더하면 MCP에도 추가
+- 앱 기능을 더하면 MCP에도 추가. 로그인과 계정 설정은 제외
+- 글, 파일, 알림은 `server/db.js`의 `as()`나 `enter()`로 정한 계정의 것만 읽고 쓰기
 - 속성, 수식, 휴지통 규칙은 앱과 MCP가 함께 쓰는 `shared/`에만
 - 위젯 API 형식 유지. 이미 설치된 앱이 사용
 - 데이터 형식 변경 전 서버 DB 백업. 운영 데이터 삭제는 사용자 승인 필수

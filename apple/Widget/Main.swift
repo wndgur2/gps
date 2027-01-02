@@ -47,7 +47,7 @@ struct Next: Widget {
 struct Structure: Widget {
     var body: some WidgetConfiguration {
         AppIntentConfiguration(kind: "gps", intent: PickGoal.self, provider: ByGoal()) { StructureView(entry: $0) }
-            .configurationDisplayName("GPS 구조").description("목표 하나의 Plan, System, 고민을 함께 봅니다.")
+            .configurationDisplayName("GPS 구조").description("목표 하나의 계획, 시스템, 고민을 함께 봅니다.")
             .supportedFamilies([.systemMedium, .systemLarge])
     }
 }

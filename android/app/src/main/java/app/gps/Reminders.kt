@@ -42,6 +42,14 @@ object Reminders {
         Store.prefs.edit().putString("alarms", next.toString()).apply()
     }
 
+    /** 계정이나 서버가 바뀌면 이전 사람의 알림을 예약한 것과 떠 있는 것까지 없앤다. */
+    @Synchronized fun clear(c: Context) {
+        val am = c.getSystemService(AlarmManager::class.java)
+        saved().keys().forEach { val pi = intent(c, it); am.cancel(pi); pi.cancel() }
+        Store.prefs.edit().remove("alarms").commit()
+        c.getSystemService(NotificationManager::class.java).cancelAll()
+    }
+
     @Synchronized fun fire(c: Context, key: String) {
         val j = saved(); val title = j.str(key) ?: return
         j.remove(key); Store.prefs.edit().putString("alarms", j.toString()).commit()

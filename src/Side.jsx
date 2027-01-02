@@ -29,11 +29,11 @@ function Node(p) {
     <Show when={isOpen(p.id) && !p.flat}><For each={kids()}>{(i) => <Node id={i} d={(p.d ?? 0) + 1} cur={p.cur} go={p.go} />}</For></Show></>
 }
 const Sec = (p) => { const [shut, f] = saved('sec'); return <section><h3><button aria-expanded={!shut(p.k)} onClick={() => f(p.k)}>{p.t}</button><Show when={p.add}><span class="hv"><IconBtn label={p.addT} d={ic.plus} onClick={p.add} /></span></Show></h3><Show when={!shut(p.k)}>{p.children}</Show></section> }
-const SAY = { saving: '저장 중', busy: '동기화 중', ok: '동기화됨', off: '오프라인, 이 기기에 저장됨', out: '로그인이 필요해요', saved: '이 기기에 저장됨', error: '저장하지 못했어요' }
+const SAY = { saving: '저장 중', busy: '동기화 중', ok: '동기화됨', off: '오프라인, 이 기기에 저장됨', out: '로그인이 필요해요', other: '다른 계정이에요', saved: '이 기기에 저장됨', error: '저장하지 못했어요' }
 export default function Side(p) {
   const favs = createMemo(() => items().filter((x) => x.fav).sort((a, b) => a.fav - b.fav).map((x) => x.id)), goals = createMemo(() => items().filter((x) => x.type === 'goal').map((x) => x.id)), L = (l) => <For each={l()}>{(i) => <Node id={i} cur={p.cur} go={p.go} flat={l === favs} />}</For>
   const Top = (t) => <button class="row" aria-current={p.cur() === t.k ? 'page' : undefined} onClick={() => t.f ? t.f() : p.go(t.k)}><I d={t.d} /><span>{t.t}</span><Show when={t.h}><kbd>{t.h}</kbd></Show></button>
-  return <nav class="side" aria-label="메뉴"><div class="list"><Top k="search" t="검색" d={ic.search} h={p.mac ? '⌘K' : 'Ctrl K'} f={p.search} /><Top k="" t="홈" d={ic.home} /><Top k="gps" t="GPS" d={ic.db} /><Top k="graph" t="그래프" d={ic.graph} /></div>
+  return <nav class="side" aria-label="메뉴"><div class="list"><Top k="search" t="검색" d={ic.search} h={p.mac ? '⌘K' : 'Ctrl K'} f={p.search} /><Top k="" t="모든 목표" d={ic.grid} /><Top k="gps" t="GPS" d={ic.db} /><Top k="graph" t="그래프" d={ic.graph} /></div>
     <Show when={favs().length}><Sec k="fav" t="즐겨찾기">{L(favs)}</Sec></Show><Sec k="goal" t="목표" add={p.addGoal} addT="새 목표">{L(goals)}</Sec>
     <Sec k="page" t="페이지" add={() => p.go(create({ type: 'page' }).id)} addT="새 페이지"><div onDragOver={(e) => held && e.preventDefault()} onDrop={(e) => { e.preventDefault(); if (held && !ops.isGps(peek(held))) update(held, { parent: null }); held = null }}><For each={tree().get('') ?? []}>{(i) => <Node id={i} cur={p.cur} go={p.go} />}</For><button class="row quiet" onClick={(e) => p.addMenu(e.currentTarget)}><I d={ic.plus} /><span>새로 만들기</span></button></div></Sec>
     <div class="foot"><Top k="trash" t="휴지통" d={ic.trash} /><button class="row" onClick={(e) => p.settings(e.currentTarget)}><I d={ic.gear} /><span>설정</span></button><p class="st" role="status">{SAY[status()]}</p></div></nav>

@@ -9,15 +9,21 @@ import Db, { propMenu, addProp, PI } from './Db'
 import { drop, moveTo, url } from './Side'
 
 export const [Doc, setDoc] = createSignal(null)
-export const SECT = { plan: ['Plan', '어떤 단계로 갈지 적어보세요'], system: ['System', '반복할 것을 적어보세요'], worry: ['고민', '걸리는 것을 적어보세요'] }, PARTS = Object.keys(SECT)
+export const SECT = { plan: [TYPES.plan, '어떤 단계로 갈지 적어보세요'], system: [TYPES.system, '반복할 것을 적어보세요'], worry: [TYPES.worry, '걸리는 것을 적어보세요'] }, PARTS = Object.keys(SECT)
 export const Tick = (p) => <button class="tick" role="checkbox" aria-checked={p.x.status === 'done'} aria-label={`${name(p.x)} 완료`} onClick={() => update(p.x.id, { status: p.x.status === 'done' ? 'todo' : 'done' })}><I d={ic.check} /></button>
 export const When = (p) => { const t = () => { const other = related(p.x.id, 'goal').filter((i) => i !== p.g); return [p.x.type === 'system' && dayText(p.x), p.x.date && shortDate(p.x.date), other.length && `${other.map((i) => name(find(i))).join(', ')}와 함께`].filter(Boolean).join(', ') }; return <Show when={t()}><small>{t()}</small></Show> }
 
 // 페이지를 목표, 계획, 시스템, 고민으로 정하기. 정하지 않으면 페이지로 남는다. bornAt은 검색창에서 만들 때 보고 있던 목표.
 export const bornAt = new Map()
 const plainPage = (x) => x.type === 'page' && !x.tpl && !dbOf(x), nearGoal = (x) => [x.parent, bornAt.get(x.id)].find((i) => find(i)?.type === 'goal')
-const turn = (id, type, go) => { const { parent = null, links, status } = peek(id), g = type !== 'goal' && nearGoal(peek(id)); if (type === 'goal') go(id, 'doc'); commit(ops.become(peek(id), type, ctx, g)); say(`${josa(TYPES[type], '으로', '로')} 정했어요`, () => update(id, { type: 'page', parent, links, status })) }
-const Kinds = (p) => <div class="pick" role="group" aria-label="종류 정하기"><For each={Object.entries(TYPES)}>{([k, t]) => <button class="btn" onClick={() => turn(p.x.id, k, p.go)}><Mark x={{ type: k }} />{t}</button>}</For><small>{nearGoal(p.x) ? `정하면 '${name(find(nearGoal(p.x)))}'에 이어져요` : '정하지 않으면 페이지로 남아요'}</small></div>
+const turn = (id, type, go) => { const { parent = null, links, status } = peek(id); if (type === 'goal') go(id, 'doc'); commit(ops.become(peek(id), type, ctx, bornAt.get(id))); say(`${josa(TYPES[type], '으로', '로')} 정했어요`, () => update(id, { type: 'page', parent, links, status })) }
+// 빈 페이지를 열었을 때의 고르는 줄. 고르거나 글을 적어도 그대로 있고, 한 번 더 누르면 페이지로 돌아간다.
+function Kinds(p) {
+  const id = p.x.id, was = peek(id), g = nearGoal(was), links = () => peek(id).links.filter((i) => i !== g || was.links.includes(i)), to = () => g && p.x.type !== 'goal' && find(g)
+  const pick = (k) => { if (peek(id).type === k) return update(id, { type: 'page', parent: was.parent ?? null, status: was.status, links: links() }); if (k === 'goal') p.go(id, 'doc'); commit(ops.become(k === 'goal' ? { ...peek(id), links: links() } : peek(id), k, ctx, g)) }
+  return <div class="pick"><div role="group" aria-label="종류 정하기"><For each={Object.entries(TYPES)}>{([k, t]) => <button class="btn" aria-pressed={p.x.type === k} onClick={() => pick(k)}><Mark x={{ type: k }} />{t}</button>}</For></div>
+    <p><small>{p.x.type === 'page' ? to() ? `정하면 '${name(to())}'에 이어져요` : '정하지 않으면 페이지로 남아요' : to() ? `'${name(to())}'에 이어졌어요` : `한 번 더 누르면 페이지로 돌아가요`}</small><Show when={p.x.type !== 'page'}><button aria-expanded={p.open} onClick={p.flip}>{p.open ? '속성 접기' : '속성 보기'}</button></Show></p></div>
+}
 
 // 목표 문서 안에서 바로 쓰는 DB 줄. Enter로 다음 줄, 빈 줄에서 Backspace로 지운다.
 function Rows(p) {
@@ -67,16 +73,18 @@ export const share = (at, id) => pop(at, () => { const x = () => find(id) ?? {},
 
 const inBody = (x) => { const s = new Set(); each(x.blocks, (b) => { const i = b.type === 'page' ? b.props?.id : b.type === 'database' ? b.props?.db : null; if (i) s.add(i) }); return s }
 export default function Page(p) {
-  let title, doc; const x = use(p.id), goal = () => x().type === 'goal', isDb = () => x().type === 'db', db = createMemo(() => dbOf(x())), said = createMemo(() => [...graph().said.get(p.id) ?? []]), subs = createMemo(() => { if (isDb()) return []; const k = tree().get(p.id) ?? []; if (!k.length) return k; const s = inBody(x()); return k.filter((i) => !s.has(i)) }), [at, setAt] = createSignal(null)
+  let title, doc; const x = use(p.id), goal = () => x().type === 'goal', isDb = () => x().type === 'db', db = createMemo(() => dbOf(x())), said = createMemo(() => [...graph().said.get(p.id) ?? []]), subs = createMemo(() => { if (isDb()) return []; const k = tree().get(p.id) ?? []; if (!k.length) return k; const s = inBody(x()); return k.filter((i) => !s.has(i)) }), [at, setAt] = createSignal(null), [props, setProps] = createSignal(false)
+  // 빈 페이지로 연 화면은 종류를 정해도 배치를 바꾸지 않는다. 속성은 눌러서 펴고, 커버는 다음에 열 때 나온다.
+  const pick = untrack(() => plainPage(x()) && !x().locked && x().blocks.every((b) => b.type === 'paragraph' && !b.children?.length && !text(b).trim()))
   const comment = (c) => { setAt(c); p.pane('comments') }, lead = () => !!x().icon || isDb()
   // 폰에서는 방금 만든 페이지만 바로 적게 한다. 이름 없는 페이지를 열 때마다 키보드가 올라오지 않게.
   onMount(() => { if (!x().title && !p.focus && p.id !== 'gps' && (!matchMedia('(pointer:coarse)').matches || Date.now() - x().createdAt < 1500)) title.focus() })
-  return <article class="doc" classList={{ serif: x().font === 'serif', mono: x().font === 'mono', small: !!x().small, wide: !!x().wide || isDb(), isdb: isDb() }}><Show when={x().cover || goal()}><div class="cvb"><Cover g={x()} class="photo" /><button class="ds-btn" onClick={(e) => coverMenu(e.currentTarget, x())}>커버 바꾸기</button></div></Show><div class="sheet">
+  return <article class="doc" classList={{ serif: x().font === 'serif', mono: x().font === 'mono', small: !!x().small, wide: !!x().wide || isDb(), isdb: isDb() }}><Show when={x().cover || (goal() && !pick)}><div class="cvb"><Cover g={x()} class="photo" /><button class="ds-btn" onClick={(e) => coverMenu(e.currentTarget, x())}>커버 바꾸기</button></div></Show><div class="sheet">
     <Show when={x().tpl}><p class="ban"><I d={ic.tpl} />'{name(find(db()))}'의 템플릿이에요. 여기에 쓴 내용으로 새 페이지가 시작돼요.</p></Show><Show when={x().locked}><p class="ban"><I d={ic.lock} />잠긴 페이지예요.<button onClick={() => update(p.id, { locked: false })}>잠금 풀기</button></p></Show>
     <div class="hdr"><Show when={x().icon}><button class="bigi" aria-label="아이콘 바꾸기" onClick={(e) => pickIcon(e.currentTarget, (icon) => update(p.id, { icon }), true)}><Icon v={x().icon} /></button></Show><div class="adds"><Show when={!x().icon}><button class="btn" onClick={(e) => pickIcon(e.currentTarget, (icon) => update(p.id, { icon }))}>아이콘 추가</button></Show><Show when={!x().cover && !goal()}><button class="btn" onClick={(e) => coverMenu(e.currentTarget, x())}>커버 추가</button></Show></div></div>
     <textarea ref={title} class="title" rows="1" aria-label="제목" placeholder="제목 없음" readonly={!!x().locked} value={x().title} onInput={(e) => update(p.id, { title: e.target.value.replace(/\n/g, '') })} onKeyDown={(e) => { if ((e.key === 'Enter' && !e.isComposing) || (e.key === 'ArrowDown' && e.target.selectionEnd === e.target.value.length)) { e.preventDefault(); e.target.closest('.sheet').querySelector('.ProseMirror')?.focus() } }} />
-    <Show when={plainPage(x()) && !x().locked && x().blocks.every((b) => b.type === 'paragraph' && !b.children?.length && !text(b).trim())}><Kinds x={x()} go={p.go} /></Show>
-    <Show when={db()}><Props x={x()} db={db()} go={p.go} /></Show>
+    <Show when={pick}><Kinds x={x()} go={p.go} open={props()} flip={() => setProps(!props())} /></Show>
+    <Show when={db() && (!pick || props())}><Props x={x()} db={db()} go={p.go} /></Show>
     <Show when={!isDb()} fallback={<Db id={p.id} go={p.go} />}><Show when={Doc()}><Dynamic component={Doc()} x={x()} go={p.go} ref={(d) => doc = d} focus={PARTS.includes(p.focus) ? null : p.focus} onComment={comment} onBlocks={(blocks) => update(p.id, { blocks })} /></Show></Show>
     <Show when={goal()}><For each={PARTS}>{(k) => <Rows id={p.id} k={k} go={p.go} focus={p.focus} />}</For></Show>
     <Show when={subs().length}><section class="rows said"><h2>하위 페이지</h2><For each={subs()}>{(i) => <button class="ti" onClick={() => p.go(i)}><Mark x={find(i)} /><span>{name(find(i))}</span></button>}</For></section></Show>

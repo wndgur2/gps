@@ -8,7 +8,7 @@ import SwiftUI
             .defaultSize(width: 1100, height: 780)
             .commands {
                 CommandGroup(replacing: .newItem) { Button("빠른 추가") { model.adding = .init(type: "plan", today: false) }.keyboardShortcut("n") }
-                CommandGroup(after: .toolbar) { Button("다시 불러오기") { model.web.reload() }.keyboardShortcut("r") }
+                CommandGroup(after: .toolbar) { Button("다시 불러오기") { model.web.reload() }.disabled(!model.placed).keyboardShortcut("r") }
                 CommandGroup(after: .appSettings) { Button("서버 주소 바꾸기…") { model.settingUp = true } }
             }
         #else
@@ -21,12 +21,14 @@ import SwiftUI
     struct Adding: Identifiable { let id = UUID(); var type: String; var today: Bool }
     var adding: Adding?
     var settingUp = Store.shared.session == nil
+    /// 웹 화면은 서버 주소를 정한 뒤에 만든다. 아이폰은 만들 때 정한 주소에서만 끊겨도 열린다.
+    var placed = Store.shared.session != nil
     var failure: String?
     @ObservationIgnored lazy var web = WebHost(model: self)
 
     func go(_ r: Route) {
         switch r {
-        case .open(let hash): adding = nil; web.open(hash)
+        case .open(let hash): if placed { adding = nil; web.open(hash) } else { settingUp = true }
         case .add(let type, let today): if Store.shared.session == nil { settingUp = true } else { adding = Adding(type: type, today: today) }
         }
     }
@@ -38,6 +40,7 @@ import SwiftUI
     private var refreshing: Task<Void, Never>?
     /// 웹에서 고친 것이 위젯에 보이게 한다. 잇달아 바뀌면 마지막에 한 번만 한다.
     func refresh(after seconds: Double = 1) {
+        guard placed else { return }
         refreshing?.cancel()
         refreshing = Task {
             try? await Task.sleep(for: .seconds(seconds))
@@ -56,7 +59,7 @@ struct Root: View {
     var body: some View {
         ZStack {
             Rectangle().fill(.paper).ignoresSafeArea()
-            WebScreen(host: model.web).ignoresSafeArea(.container, edges: .bottom).ignoresSafeArea(.keyboard) // 키보드는 웹 화면이 스스로 피한다
+            if model.placed { WebScreen(host: model.web).ignoresSafeArea(.container, edges: .bottom).ignoresSafeArea(.keyboard) } // 키보드는 웹 화면이 스스로 피한다
             if let f = model.failure {
                 VStack(spacing: 14) {
                     Text("GPS를 열지 못했어요").font(.title3.weight(.bold)).foregroundStyle(.ink)
@@ -100,7 +103,8 @@ struct Setup: View {
     }
     private func save() {
         guard let o = Store.origin(text) else { wrong = true; return }
-        Store.shared.setServer(o); Widgets.reload(); dismiss(); model.web.start()
+        Store.shared.setServer(o); Widgets.reload(); dismiss()
+        if model.placed { model.web.start() } else { model.placed = true }
     }
 }
 

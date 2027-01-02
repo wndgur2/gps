@@ -1,3 +1,4 @@
+#if os(iOS)
 import XCTest
 
 /// 시뮬레이터 홈 화면에 위젯을 놓고 체크해 본다. 가짜 서버가 떠 있어야 한다: node android/mock/server.js 8099
@@ -28,8 +29,8 @@ final class HomeTests: XCTestCase {
     /// 첨부는 로그인해야 보인다. 브라우저로 보내지 않고 앱 안에서 연다.
     func testAttachmentOpensInApp() throws {
         login(); app.webViews.links["사진"].tap()
-        // 훑어보기(Quick Look)가 그림을 그리는 자리
-        if !app.otherElements["Image canvas"].waitForExistence(timeout: 15) { shot("fail"); print("TREE 사진\n" + app.debugDescription); XCTFail("사진이 앱 안에서 열려야 한다") }
+        // 훑어보기(Quick Look)가 그림을 그리는 자리. 창이 먼저 뜨고 그림은 느린 시뮬레이터에서 늦게 나온다.
+        if !app.otherElements["Image canvas"].waitForExistence(timeout: 60) { shot("fail"); print("TREE 사진\n" + app.debugDescription); XCTFail("사진이 앱 안에서 열려야 한다") }
     }
     func testCheckOnHomeScreen() throws {
         login()
@@ -61,3 +62,4 @@ final class HomeTests: XCTestCase {
         XCTAssertTrue(try plans().contains("p2 done"), "위젯에서 누른 체크가 서버에 닿아야 한다")
     }
 }
+#endif

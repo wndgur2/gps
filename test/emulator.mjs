@@ -62,14 +62,14 @@ await part('페이지 위젯', async () => {
 await part('어두운 화면', async () => { sh('am start -n ' + APP + '/app.gps.MainActivity'); await W(1500); const lum = () => p.evaluate(() => { const c = document.createElement('canvas').getContext('2d'); c.fillStyle = getComputedStyle(document.body).backgroundColor; c.fillRect(0, 0, 1, 1); return c.getImageData(0, 0, 1, 1).data[0] }); ok('밝은 바탕', await lum() > 200, await lum()); sh('cmd uimode night yes'); await W(2500); ok('켜 둔 채 기기를 어둡게 하면 따라 바뀐다', await lum() < 60, await lum()); for (const [h, n] of [['', '홈'], ['bd', '보드'], ['pg', '장보기']]) { await go(h); ok(`어두운 ${n}: 옆으로 넘치지 않는다`, await wide()); shot('어둡게-' + n) } })
 await part('정확한 알림 권한', async () => {
   const at = new Date(Date.now() + 864e5).toISOString().slice(0, 10)
-  mine(() => dbm.save([{ id: 'rm', set: { type: 'page', title: '알림 글', blocks: [{ id: 'a1', type: 'paragraph', content: [{ type: 'date', props: { s: at, r: 0 } }], children: [] }] } }], 'app'))
-  sh('am start -n app.gps.host/.HostActivity'); await W(1000); sh('am start -n ' + APP + '/app.gps.MainActivity'); await find((e) => e.text === '설정 열기'); shot('정확한 알림'); await tap((e) => e.text === '괜찮아요')
+  // 서버를 거쳐 넣어야 위젯 데이터에 바로 실린다
+  await p.evaluate((c) => fetch('/api/sync', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ since: 0, changes: c }) }), [{ id: 'rm', set: { type: 'page', title: '알림 글', blocks: [{ id: 'a1', type: 'paragraph', content: [{ type: 'date', props: { s: at, r: 0 } }], children: [] }] } }])
+  sh('am start -n app.gps.host/.HostActivity'); ok('권한이 없어도 알림을 예약한다', await until(() => sh('dumpsys alarm').includes('app.gps.ReminderReceiver'))); sh('am start -n ' + APP + '/app.gps.MainActivity'); await find((e) => e.text === '설정 열기'); shot('정확한 알림'); await tap((e) => e.text === '괜찮아요')
   sh('am start -n app.gps.host/.HostActivity'); await W(1000); sh('am start -n ' + APP + '/app.gps.MainActivity'); await W(3000); ok('한 번만 묻는다', !ui().some((e) => e.text === '설정 열기'))
-  ok('권한이 없어도 알림을 예약한다', sh('dumpsys alarm').includes('gps://remind'))
 })
 if (existsSync('/tmp/preset.apk')) await part('주소를 넣어 빌드한 앱', async () => {
   sh('pm clear ' + APP); adb('install', '-r', '/tmp/preset.apk'); sh('am start -n ' + APP + '/app.gps.MainActivity')
-  const w = await (await dev.webView({ pkg: APP }, { timeout: 30000 })).page(); await w.waitForSelector('input[type=password]', { timeout: 15000 }); shot('주소 없이 시작'); ok('주소를 묻지 않고 바로 로그인 화면이 열린다', true)
+  await find((e) => /비밀번호/.test(e.text + e.desc), 25); shot('주소 없이 시작'); ok('주소를 묻지 않고 바로 로그인 화면이 열린다', !ui().some((e) => e.id.endsWith('/url')))
 })
 const crash = adb('logcat', '-d').split('\n').filter((l) => /FATAL EXCEPTION|ANR in (app\.gps|io\.github\.wndgur2)|GPS *: widget/.test(l)); ok('앱이 멈춘 기록이 없다', !crash.length, crash)
 s.kill(); console.log(bad ? `실패 ${bad}` : '모두 통과'); process.exit(bad ? 1 : 0)

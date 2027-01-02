@@ -27,7 +27,13 @@ extension ShapeStyle where Self == Ink {
 }
 extension Color {
     /// 앱 화면의 단추. 흰 글자가 얹히므로 늘 밝은 화면의 색을 쓴다.
-    static var button: Color { Store.shared.state()?.theme?.accent.first.flatMap { Color(css: $0) } ?? Color(hex: 0x386f3b) }
+    static var button: Color { button(Store.shared.state()?.theme) }
+    /// 밝은 색이라 검은 글자와 짝지은 테마면 흰 글자가 읽히게 어둡게 한다. 그런 색도 흰색과의 대비가 3은 넘어서, 이만큼이면 4.5를 넘는다.
+    static func button(_ t: Feed.Theme?) -> Color {
+        guard let t, let css = t.accent.first, css.count == 7, let v = UInt32(css.dropFirst(), radix: 16) else { return Color(hex: 0x386f3b) }
+        func dim(_ shift: UInt32) -> UInt32 { (v >> shift & 255) * 78 / 100 << shift }
+        return Color(hex: t.on.first == "#ffffff" ? v : dim(16) | dim(8) | dim(0))
+    }
     init(hex: UInt32) { self.init(.sRGB, red: Double(hex >> 16 & 255) / 255, green: Double(hex >> 8 & 255) / 255, blue: Double(hex & 255) / 255) }
     init?(css: String) { guard css.hasPrefix("#"), css.count == 7, let v = UInt32(css.dropFirst(), radix: 16) else { return nil }; self.init(hex: v) }
 }

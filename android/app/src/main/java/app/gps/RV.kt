@@ -11,8 +11,11 @@ import android.view.View
 import android.widget.RemoteViews
 import android.widget.RemoteViewsService
 
-/** RemoteViews에 무엇을 적었는지 해시로 함께 남긴다. 해시가 같으면 런처에 다시 보내지 않는다. */
-class RV(private val c: Context, private val layout: Int, private val tint: Tint? = Store.tint) {
+/**
+ * RemoteViews에 무엇을 적었는지 해시로 함께 남긴다. 해시가 같으면 런처에 다시 보내지 않는다.
+ * 테마 색은 밝고 어두운 색을 함께 보낼 수 있는 Android 12부터 입힌다. 그 아래에서는 화면 밝기가 바뀌어도 그릴 때의 색이 남아서 리소스의 색을 그대로 쓴다.
+ */
+class RV(private val c: Context, private val layout: Int, private val tint: Tint? = if (Build.VERSION.SDK_INT >= 31) Store.tint else null) {
     val rv = RemoteViews(c.packageName, layout)
     var hash = layout.toLong(); private set
     private fun note(vararg a: Any?) { for (x in a) hash = hash * 1_000_003 + (x?.hashCode() ?: 0) }
@@ -26,7 +29,7 @@ class RV(private val c: Context, private val layout: Int, private val tint: Tint
     /** 밝은 화면과 어두운 화면이 바뀌면 런처가 알아서 다시 고른다. */
     fun color(id: Int, res: Int): RV = when {
         tint != null && res == R.color.accent -> colorInt(id, "setTextColor", tint.accent[0], tint.accent[1])
-        tint != null && res == R.color.on_accent && Build.VERSION.SDK_INT >= 31 -> colorInt(id, "setTextColor", tint.on[0], tint.on[1])
+        tint != null && res == R.color.on_accent -> colorInt(id, "setTextColor", tint.on[0], tint.on[1])
         else -> plain(id, res)
     }
     private fun plain(id: Int, res: Int) = apply { note(id, res); if (Build.VERSION.SDK_INT >= 31) rv.setColor(id, "setTextColor", res) else rv.setTextColor(id, c.getColor(res)) }
@@ -45,7 +48,6 @@ class RV(private val c: Context, private val layout: Int, private val tint: Tint
     fun bar(id: Int, max: Int, n: Int) = apply { note(id, max, n); rv.setProgressBar(id, max, n, false); tintList(id, "setProgressTintList") }
     /** 오늘 날짜의 동그라미 */
     fun today(id: Int) = int(id, "setBackgroundResource", R.drawable.num_today).apply { if (tint != null) tintList(id, "setBackgroundTintList") }
-    /** Android 11 이하의 위젯은 막대와 배경의 색을 바꿀 수 없어 원래 색으로 둔다. */
     private fun tintList(id: Int, method: String) {
         note(id, method, tint?.accent?.get(0), tint?.accent?.get(1))
         if (Build.VERSION.SDK_INT >= 31) rv.setColorStateList(id, method, tint?.let { ColorStateList.valueOf(it.accent[0]) }, tint?.let { ColorStateList.valueOf(it.accent[1]) })

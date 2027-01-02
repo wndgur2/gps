@@ -36,6 +36,8 @@ final class LogicTests: XCTestCase {
         XCTAssertEqual(Ink.moss.resolve(in: e), Color(hex: 0x386f3b))
         e.theme = GPSState(feed: feed, fetchedOn: "").theme
         XCTAssertEqual(Ink.moss.resolve(in: e), Color(hex: 0x2f66a8)); XCTAssertEqual(Ink.onMoss.resolve(in: e), Color(hex: 0xffffff)); XCTAssertEqual(Ink.ink.resolve(in: e), Color(hex: 0x1f1c17))
+        XCTAssertEqual(Color.button(nil), Color(hex: 0x386f3b)); XCTAssertEqual(Color.button(e.theme), Color(hex: 0x2f66a8))
+        XCTAssertEqual(Color.button(.init(accent: ["#8293a3", "#aabbcc"], on: ["#1f1c17", "#1f1c17"])), Color(hex: 0x65727f))
         e.colorScheme = .dark
         XCTAssertEqual(Ink.moss.resolve(in: e), Color(hex: 0x7db0f5)); XCTAssertEqual(Ink.onMoss.resolve(in: e), Color(hex: 0x1f1c17))
     }

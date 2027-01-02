@@ -11,17 +11,11 @@ struct GoalWidgets: WidgetBundle {
 struct DayWidgets: WidgetBundle {
     var body: some Widget {
         Today(); Month(); Week(); Add(); Recent(); Page()
-        #if os(iOS)
         AddControl()
-        #endif
     }
 }
 
-#if os(iOS)
 private let lockBox: [WidgetFamily] = [.accessoryRectangular], lockRing: [WidgetFamily] = [.accessoryCircular], lockLine: [WidgetFamily] = [.accessoryInline]
-#else
-private let lockBox: [WidgetFamily] = [], lockRing: [WidgetFamily] = [], lockLine: [WidgetFamily] = []
-#endif
 
 struct Glance: Widget {
     var body: some WidgetConfiguration {
@@ -100,7 +94,6 @@ struct Worries: Widget {
             .supportedFamilies([.systemSmall, .systemMedium])
     }
 }
-#if os(iOS)
 /// 제어 센터, 잠금 화면 아래, 동작 버튼에 넣는 단추
 struct AddControl: ControlWidget {
     var body: some ControlWidgetConfiguration {
@@ -108,4 +101,3 @@ struct AddControl: ControlWidget {
             .displayName("GPS에 적기").description("빠른 추가 창을 엽니다.")
     }
 }
-#endif

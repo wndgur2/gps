@@ -4,26 +4,22 @@ GPS_SERVER =
 DEVELOPMENT_TEAM =
 #include? "Local.xcconfig"
 
-// 앱과 위젯이 함께 쓰는 저장소. Mac은 팀 번호로 시작해야 접근을 묻는 창이 뜨지 않는다.
+// 앱과 위젯이 함께 쓰는 저장소
 GPS_GROUP = group.$(GPS_ID)
-GPS_GROUP[sdk=macosx*] = $(DEVELOPMENT_TEAM).$(GPS_ID)
 
 MARKETING_VERSION = 1.0
 CURRENT_PROJECT_VERSION = 1
 SWIFT_VERSION = 5.0
 IPHONEOS_DEPLOYMENT_TARGET = 18.0
-MACOSX_DEPLOYMENT_TARGET = 15.0
-SDKROOT = auto
-SUPPORTED_PLATFORMS = iphoneos iphonesimulator macosx
+SDKROOT = iphoneos
+SUPPORTED_PLATFORMS = iphoneos iphonesimulator
 SUPPORTS_MACCATALYST = NO
 SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO
 TARGETED_DEVICE_FAMILY = 1,2
 CODE_SIGN_STYLE = Automatic
-ENABLE_HARDENED_RUNTIME = YES
 GENERATE_INFOPLIST_FILE = YES
 ENABLE_USER_SCRIPT_SANDBOXING = YES
 DEAD_CODE_STRIPPING = YES
 LD_RUNPATH_SEARCH_PATHS = $(inherited) @executable_path/Frameworks @executable_path/../../Frameworks
-LD_RUNPATH_SEARCH_PATHS[sdk=macosx*] = $(inherited) @executable_path/../Frameworks @executable_path/../../../../Frameworks
 ALWAYS_SEARCH_USER_PATHS = NO
 CLANG_ENABLE_MODULES = YES

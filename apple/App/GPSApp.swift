@@ -3,17 +3,7 @@ import SwiftUI
 @main struct GPSApp: App {
     @State private var model = AppModel()
     var body: some Scene {
-        #if os(macOS)
-        Window("GPS", id: "main") { Root(model: model).frame(minWidth: 420, minHeight: 480) }
-            .defaultSize(width: 1100, height: 780)
-            .commands {
-                CommandGroup(replacing: .newItem) { Button("빠른 추가") { model.adding = .init(type: "plan", today: false) }.keyboardShortcut("n") }
-                CommandGroup(after: .toolbar) { Button("다시 불러오기") { model.web.reload() }.disabled(!model.placed).keyboardShortcut("r") }
-                CommandGroup(after: .appSettings) { Button("서버 주소 바꾸기…") { model.settingUp = true } }
-            }
-        #else
         WindowGroup { Root(model: model) }
-        #endif
     }
 }
 
@@ -90,9 +80,7 @@ struct Setup: View {
             Text("GPS 서버 주소").font(.title2.weight(.bold))
             Text("위젯도 이 주소에서 내용을 받아요. 주소를 바꾸면 이 기기에 받아 둔 내용과 보내지 못한 변경은 지워져요.").font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             TextField("https://", text: $text).textFieldStyle(.roundedBorder).autocorrectionDisabled().onSubmit(save)
-                #if os(iOS)
                 .keyboardType(.URL).textInputAutocapitalization(.never)
-                #endif
             if wrong { Text("https://로 시작하는 주소를 적어 주세요").font(.footnote).foregroundStyle(.red) }
             HStack {
                 if Store.shared.session != nil { Button("취소") { dismiss() } }

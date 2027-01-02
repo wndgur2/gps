@@ -121,10 +121,23 @@ class MainActivity : Activity() {
     private fun socialLogin(u: Uri) {
         val key = url64(ByteArray(32).also { SecureRandom().nextBytes(it) })
         Store.prefs.edit().putString("loginKey", key).apply()
-        external(u.buildUpon().appendQueryParameter("app", url64(MessageDigest.getInstance("SHA-256").digest(key.toByteArray()))).build())
+        val to = u.buildUpon().appendQueryParameter("app", url64(MessageDigest.getInstance("SHA-256").digest(key.toByteArray()))).build()
+        // 로그인 전용 탭(Auth Tab, Chrome 137부터)은 gps:// 주소를 묻지 않고 바로 돌려준다. 모르는 브라우저는 Custom Tab으로 연다.
+        // 브라우저를 지정해야 같은 주소로 홈 화면에 깔아 둔 웹 앱이 대신 열리지 않는다
+        val i = Intent(Intent.ACTION_VIEW, to).setPackage(browser() ?: return external(to))
+            .putExtras(Bundle().apply { putBinder("android.support.customtabs.extra.SESSION", null) })
+            .putExtra("androidx.browser.auth.extra.LAUNCH_AUTH_TAB", true).putExtra("androidx.browser.auth.extra.REDIRECT_SCHEME", "gps")
+        @Suppress("DEPRECATION") try { startActivityForResult(i, LOGIN) } catch (_: ActivityNotFoundException) { external(to) }
+    }
+    /** 탭으로 열 수 있는 브라우저. 기본 브라우저를 먼저 고른다 */
+    @Suppress("DEPRECATION") private fun browser(): String? {
+        val tabs = packageManager.queryIntentServices(Intent("android.support.customtabs.action.CustomTabsService"), 0).map { it.serviceInfo.packageName }
+        val usual = packageManager.resolveActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://")).addCategory(Intent.CATEGORY_BROWSABLE), 0)?.activityInfo?.packageName
+        return usual?.takeIf { it in tabs } ?: tabs.firstOrNull()
     }
     private fun finishLogin(i: Intent?): Boolean {
         val u = i?.data?.takeIf { it.scheme == "gps" && it.host == "login" } ?: return false
+        u.getQueryParameter("login")?.takeIf { it == "cancel" || it == "fail" }?.let { Store.prefs.edit().remove("loginKey").apply(); failed = false; web.loadUrl("$server/?login=$it"); return true }
         val code = u.getQueryParameter("code") ?: return false; val key = Store.prefs.getString("loginKey", null) ?: return false
         Store.prefs.edit().remove("loginKey").apply(); failed = false
         web.loadUrl("$server/auth/app?code=${Uri.encode(code)}&verifier=$key"); return true
@@ -194,6 +207,7 @@ class MainActivity : Activity() {
     @SuppressLint("GestureBackNavigation") @Deprecated("Android 12 이하") override fun onBackPressed() { if (::web.isInitialized && web.canGoBack()) web.goBack() else @Suppress("DEPRECATION") super.onBackPressed() }
 
     @Deprecated("") override fun onActivityResult(q: Int, r: Int, d: Intent?) {
+        if (q == LOGIN) { if (r == RESULT_OK && ::web.isInitialized) finishLogin(d); return }
         if (q != 1) return
         val clip = d?.clipData; val one = d?.data
         chooser?.onReceiveValue(if (r != RESULT_OK) null else if (clip != null) Array(clip.itemCount) { clip.getItemAt(it).uri } else if (one != null) arrayOf(one) else null); chooser = null
@@ -230,6 +244,7 @@ class MainActivity : Activity() {
     }
 
     private companion object {
+        const val LOGIN = 2
         val SOCIAL = Regex("/auth/(?!app$)[a-z]+")
         // 앱 CSP가 blob 주소를 다시 읽는 것을 막으므로, 주소를 만들 때 원본을 잠시 들고 있다가 그대로 넘긴다.
         const val SAVE_JS = """(()=>{if(window.__gpsSave)return;window.__gpsSave=1;const B=new Map,mk=URL.createObjectURL.bind(URL),rv=URL.revokeObjectURL.bind(URL);

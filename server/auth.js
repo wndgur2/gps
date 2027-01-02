@@ -49,7 +49,8 @@ export async function join(login, p, ip) {
 // 소셜 계정. 이메일이 같다고 기존 계정에 붙이지 않는다. 로그인한 채로 직접 연결할 때만 붙는다.
 const identity = (who) => acc.prepare('select user from identities where provider=? and sub=?').get(who.provider, who.sub)?.user
 const attach = (user, who) => acc.prepare('insert into identities values(?,?,?,?)').run(who.provider, who.sub, user, who.label)
-/** 소셜 로그인을 마친다. 사용자 id나 { no: 이유 }를 준다. */
+export const knows = (who) => identity(who)
+/** 소셜 계정으로 새 계정을 만든다. 이미 있으면 그 계정이다. 사용자 id나 { no: 이유 }를 준다. */
 export const enterWith = (who, ip) => tx(() => { const u = identity(who); if (u) return u; if (!canJoin()) return { no: 'closed' }; if (joins.full(ip)) return { no: 'wait' }; joins.hit(ip); const id = addUser({ name: who.name }); attach(id, who); return id })
 export const linkTo = (user, who) => tx(() => { const u = identity(who); if (u) return u === user ? null : { no: 'taken' }; if (acc.prepare('select 1 from identities where provider=? and user=?').get(who.provider, user)) return { no: 'one' }; attach(user, who); return null })
 export const unlink = (user, provider) => tx(() => { const left = acc.prepare('select provider from identities where user=? and provider<>?').all(user, provider); if (!userOf(user).pw && !left.some((x) => providers().some((p) => p.id === x.provider))) refuse(400, '로그인할 방법이 하나는 있어야 합니다. 비밀번호를 먼저 정해 주세요.'); acc.prepare('delete from identities where user=? and provider=?').run(user, provider) })
@@ -111,7 +112,22 @@ export function tidy() { acc.prepare('delete from tokens where expires<?').run(D
 const cookie = (req) => /(?:^|; )gps=([\w-]+)/.exec(req.headers.cookie ?? '')?.[1]
 /** 로그인한 사람의 id */
 export const signedIn = (req) => look(cookie(req), 'session')?.user
-export function signIn(req, res, user) { const old = cookie(req); if (old) revoke(old); const t = issue('session', 365 * DAY, user); res.cookie('gps', t, { httpOnly: true, sameSite: 'lax', secure: req.secure, maxAge: 365 * DAY, path: '/' }) }
+// 처음 보는 소셜 계정은 바로 가입시키지 않고 잠깐 들고 있다가, 새로 시작할지 쓰던 계정에 연결할지 고르게 한다. 그러지 않으면 쓰던 사람에게 모르는 사이 빈 계정이 생긴다.
+const news = new Map(), newKey = (req) => /(?:^|; )gps_new=([\w-]+)/.exec(req.headers.cookie ?? '')?.[1]
+export function hold(req, res, v) { letGo(req, res); const k = rand(); news.set(k, { ...v, expires: Date.now() + 6e5 }); sweep(news); res.cookie('gps_new', k, { httpOnly: true, sameSite: 'lax', secure: req.secure, maxAge: 6e5, path: '/' }) }
+export const held = (req) => { const v = news.get(newKey(req)); return v && v.expires > Date.now() ? v : null }
+export function letGo(req, res) { const k = newKey(req); if (k) { news.delete(k); res.clearCookie('gps_new', { path: '/' }) } }
+const expired = () => refuse(410, '시간이 지났습니다. 소셜 로그인을 다시 해주세요.'), after = (v) => v.ask && isAsk(v.ask) ? '/oauth/ask/' + v.ask : null
+/** 들고 있던 소셜 계정으로 새로 시작한다 */
+export function startNew(req, res) { const v = held(req) ?? expired(), user = enterWith(v.who, req.ip); if (user.no) refuse(user.no === 'wait' ? 429 : 403, user.no === 'wait' ? '너무 많이 시도했습니다. 잠시 뒤에 다시 해주세요.' : '지금은 새로 가입할 수 없습니다'); signIn(req, res, user); return { ok: true, user, next: after(v) } }
+/** 들고 있던 소셜 계정을 비밀번호로 확인한 계정에 연결한다 */
+export async function startOld(req, res) {
+  const v = held(req) ?? expired(), user = await checkPassword(req.body?.login, req.body?.password, req.ip)
+  if (!user || user === 'wait') refuse(user ? 429 : 401, user ? '너무 많이 시도했습니다. 15분 뒤에 다시 해주세요.' : '이메일이나 비밀번호가 맞지 않습니다.')
+  const no = linkTo(user, v.who)?.no; if (no) refuse(409, no === 'one' ? '그 계정에는 이미 같은 곳의 다른 소셜 계정이 연결되어 있습니다' : '이미 다른 GPS 계정에 연결된 소셜 계정입니다')
+  signIn(req, res, user); return { ok: true, user, next: after(v) }
+}
+export function signIn(req, res, user) { letGo(req, res); const old = cookie(req); if (old) revoke(old); const t = issue('session', 365 * DAY, user); res.cookie('gps', t, { httpOnly: true, sameSite: 'lax', secure: req.secure, maxAge: 365 * DAY, path: '/' }) }
 export function signOut(req, res) { const t = cookie(req); if (t) revoke(t); res.clearCookie('gps', { path: '/' }) }
 
 // MCP 연결용 OAuth. 승인 화면에서 로그인한 사람의 데이터만 그 연결에 열린다.

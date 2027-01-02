@@ -1,6 +1,6 @@
 // 실제 서버를 임시 폴더로 띄워 로그인, 동기화, OAuth, MCP를 처음부터 끝까지 확인한다
 import { spawn, execFileSync } from 'node:child_process'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import assert from 'node:assert/strict'
@@ -16,6 +16,11 @@ try {
   await boot()
   await ok('로그인 없이는 동기화, 사진, MCP를 쓸 수 없다', async () => { assert.equal((await post('/api/sync', { since: 0, changes: [] })).status, 401); assert.equal((await fetch(U + '/files/x.jpg')).status, 401); const r = await post('/mcp', {}); assert.equal(r.status, 401); assert.match(r.headers.get('www-authenticate'), /oauth-protected-resource\/mcp/) })
   await ok('틀린 비밀번호와 다른 사이트 요청을 거절한다', async () => { assert.equal((await post('/api/login', { login: 'gps', password: 'nope' })).status, 401); assert.equal((await post('/api/login', { login: 'gps', password: pw }, { Origin: 'https://evil.example' })).status, 403) })
+  await ok('안드로이드 앱은 올라와 있을 때만, 가장 높은 버전을 내려 준다', async () => {
+    const at = join(dir, 'app'), me = async () => (await (await fetch(U + '/api/me')).json()).apk; assert.equal(await me(), null); assert.equal((await fetch(U + '/app.apk')).status, 404)
+    mkdirSync(at); for (const [f, t] of [['incipit-9.apk', '아홉'], ['incipit-10.apk', '열'], ['new.part', '올리는 중'], ['incipit-11.apk.bak', '딴것']]) writeFileSync(join(at, f), t)
+    assert.equal(await me(), 10); const r = await fetch(U + '/app.apk'); assert.equal(r.headers.get('content-type'), 'application/vnd.android.package-archive'); assert.match(r.headers.get('content-disposition'), /attachment; filename="incipit-1\.0\.10\.apk"/); assert.equal(await r.text(), '열')
+  })
   const cookie = await ok('로그인', async () => { const r = await post('/api/login', { login: 'gps', password: pw }); assert.equal(r.status, 200); const c = r.headers.get('set-cookie'); assert.match(c, /HttpOnly/); return c.split(';')[0] })
   const sync = async (since, changes = []) => { const r = await post('/api/sync', { since, changes }, { Cookie: cookie }); return { status: r.status, ...(await r.json()) } }
   const px = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='

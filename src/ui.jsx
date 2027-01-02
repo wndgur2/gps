@@ -11,6 +11,8 @@ export const Cover = (p) => <Show when={p.g?.cover} fallback={<div class={p.clas
 export const Icon = (p) => <Show when={/^(https?:|\/files\/|data:image)/.test(p.v)} fallback={<span class={'emo ' + (p.class ?? '')} aria-hidden="true">{p.v}</span>}><img class={'emo ' + (p.class ?? '')} src={p.v} alt="" /></Show>
 export const Mark = (p) => <Show when={p.x?.icon} fallback={<Show when={['page', 'db'].includes(p.x?.type)} fallback={<Kind x={p.x} />}><I d={p.x.type === 'db' ? ic.db : ic.page} /></Show>}><Icon v={p.x.icon} /></Show>
 const Kind = (p) => <Show when={p.x?.type === 'goal'} fallback={<i class={`mark m-${p.x?.type}`} classList={{ off: p.x?.status === 'done' }} aria-hidden="true" />}><Cover g={p.x} class="mark" /></Show>
+// 안드로이드 앱(APK) 받기는 쓸모 있는 곳에서만 보인다. 우리 앱 안과 아이폰, 아이패드에서는 숨긴다.
+export const canApk = !window.GPSAndroid && !window.GPSApple && !/iPhone|iPad/.test(navigator.userAgent) && !(/Mac/.test(navigator.platform) && navigator.maxTouchPoints > 1)
 // 밝기. 정하지 않으면 기기 설정을 따른다.
 export const isDark = () => { const t = document.documentElement.dataset.theme; return t ? t === 'dark' : matchMedia('(prefers-color-scheme:dark)').matches }
 export const setTheme = (t) => { t ? (document.documentElement.dataset.theme = t, localStorage.theme = t) : (delete document.documentElement.dataset.theme, delete localStorage.theme); dispatchEvent(new Event('theme')) }

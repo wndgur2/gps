@@ -29,7 +29,10 @@ export function addRow(db, ctx, { set = {}, tpl, id = ctx.newId(), plus = 0 } = 
 // 페이지를 목표, 계획, 시스템, 고민으로 정한다. 목표 아래에 있었거나 목표를 보다가 만들었으면 그 목표에 잇는다.
 export function become(x, type, ctx, goal) {
   const up = [x.parent, goal].map((i) => i && ctx.get(i)).filter((y) => y?.type === 'goal' && y.id !== x.id).map((y) => y.id)
-  return [{ id: x.id, set: uids(ctx.get('gps'), { type, status: ['goal', 'system'].includes(type) ? 'doing' : 'todo', parent: null, links: type === 'goal' ? x.links ?? [] : [...new Set([...(x.links ?? []), ...up])], props: { ...x.props } }, ctx) }]
+  const set = uids(ctx.get('gps'), { type, status: ['goal', 'system'].includes(type) ? 'doing' : 'todo', parent: null, links: type === 'goal' ? x.links ?? [] : [...new Set([...(x.links ?? []), ...up])], props: { ...x.props } }, ctx)
+  // 이미 받은 번호는 종류를 바꿔도 그대로 둔다
+  for (const [k, v] of Object.entries(x.props ?? {})) if (v !== null && v !== undefined) set.props[k] = v
+  return [{ id: x.id, set }]
 }
 export function setValues(x, db, vals, ctx) {
   const out = new Map(); for (const [pid, v] of Object.entries(vals)) { const p = propOf(db, pid); if (!p) continue; const cur = out.get(x.id) ? { ...x, ...out.get(x.id) } : x; for (const w of write(cur, p, v, ctx)) out.set(w.id, { ...out.get(w.id), ...w.set }) } return [...out].map(([id, set]) => ({ id, set }))

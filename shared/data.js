@@ -140,5 +140,6 @@ export function reminders(x, ctx) {
 }
 // 버튼: 누르면 할 일들을 { confirm, puts, creates, open, blocks }로 푼다
 // 휴지통에 있는 것의 번호도 피한다. 되살렸을 때 번호가 겹치지 않아야 한다.
-export const nextUid = (db, p, ctx) => ctx.every().reduce((m, x) => (db.id === 'gps' ? isGps(x) : x.parent === db.id) ? Math.max(m, x.props?.[p.id] ?? 0) : m, 0) + 1
+// 종류를 정했다가 페이지로 돌린 것도 받은 번호를 갖고 있으니 함께 센다
+export const nextUid = (db, p, ctx) => ctx.every().reduce((m, x) => (db.id === 'gps' || x.parent === db.id) ? Math.max(m, x.props?.[p.id] ?? 0) : m, 0) + 1
 export { isDate, toDate, fromDate, str }

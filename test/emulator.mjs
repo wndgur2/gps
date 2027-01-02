@@ -95,5 +95,6 @@ await part('소셜 로그인', async () => {
     await find((e) => /새로 시작하기/.test(e.text + e.desc)); ok(`${name}: 로그인이 앱으로 이어진다`, true)
   }
 })
-const crash = adb('logcat', '-d').split('\n').filter((l) => /FATAL EXCEPTION|ANR in (app\.gps|io\.github\.wndgur2)|GPS *: widget/.test(l)); ok('앱이 멈춘 기록이 없다', !crash.length, crash)
+// 검사 도구(uiautomator)가 멈춘 기록은 알려만 주고, 우리 앱의 것만 실패로 센다
+const log = adb('logcat', '-d').split('\n'), crash = log.filter((l) => /AndroidRuntime: Process: (app\.gps|io\.github\.wndgur2)|ANR in (app\.gps|io\.github\.wndgur2)|GPS *: widget/.test(l)); log.forEach((l, i) => { if (/FATAL EXCEPTION/.test(l)) console.log(log.slice(i, i + 8).join('\n')) }); ok('앱이 멈춘 기록이 없다', !crash.length, crash)
 s.kill(); console.log(bad ? `실패 ${bad}` : '모두 통과'); process.exit(bad ? 1 : 0)

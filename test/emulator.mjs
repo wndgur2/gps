@@ -1,0 +1,63 @@
+import { _android } from 'playwright-core'; import { spawn, execFileSync } from 'node:child_process'; import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { join } from 'node:path'; import http from 'node:http'
+// 안드로이드 에뮬레이터에서 앱과 위젯을 확인한다. 디버그 APK 두 개(app, host)를 먼저 깔아 둔다.
+const A = join(import.meta.dirname, '..'), d = mkdtempSync(join(tmpdir(), 'gps-emu-')); process.env.DATA_DIR = d; const P = 18105, Q = 18106, U = `http://localhost:${Q}`, SHOT = process.env.SHOTS ?? '/tmp/emu'; mkdirSync(SHOT, { recursive: true })
+const imp = (f) => import('file://' + encodeURI(A + '/server/' + f)), { setPassword } = await imp('auth.js'), dbm = await imp('db.js'), get = (id) => dbm.since(0).find((x) => x.id === id), named = (t) => dbm.since(0).find((x) => x.title === t)
+const pw = 'emu' + Math.random().toString(36).slice(2); setPassword(pw)
+const s = spawn('node', ['server/index.js'], { cwd: A, env: { ...process.env, PORT: P, ORIGINS: U, NODE_NO_WARNINGS: '1' }, stdio: 'inherit' })
+let cut = null // 이 식에 맞는 요청은 끊는다
+http.createServer((q, r) => { if (cut?.test(q.url)) return q.socket.destroy(); const u = http.request({ port: P, path: q.url, method: q.method, headers: q.headers }, (x) => { r.writeHead(x.statusCode, x.headers); x.pipe(r) }); u.on('error', () => r.destroy()); r.on('close', () => u.destroy()); q.pipe(u) }).listen(Q)
+const W = (n) => new Promise((r) => setTimeout(r, n)), adb = (...a) => execFileSync('adb', a, { encoding: 'utf8', maxBuffer: 1 << 26 }), sh = (c) => adb('shell', c); await W(1200)
+let bad = 0; const ok = (n, v, x) => { if (!v) bad++; console.log(v ? '통과' : '실패', n, v ? '' : JSON.stringify(x)?.slice(0, 500) ?? '') }
+const shot = (n) => writeFileSync(join(SHOT, n + '.png'), execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 1 << 26 }))
+const part = async (n, f) => { try { await f() } catch (e) { bad++; console.log('멈춤', n, e.message.slice(0, 500)); try { shot('멈춤-' + n) } catch { } } }
+const ui = () => { for (let i = 0; i < 4; i++) try { sh('uiautomator dump /sdcard/u.xml'); return [...adb('exec-out', 'cat', '/sdcard/u.xml').matchAll(/<node [^>]*>/g)].map(([n]) => { const g = (k) => new RegExp(` ${k}="([^"]*)"`).exec(n)?.[1] ?? '', b = g('bounds').match(/\d+/g).map(Number); return { id: g('resource-id'), text: g('text'), desc: g('content-desc'), x: (b[0] + b[2]) >> 1, y: (b[1] + b[3]) >> 1 } }) } catch { } return [] }
+const find = async (f, n = 12) => { for (let i = 0; i < n; i++) { const e = ui().find(f); if (e) return e; await W(700) } throw new Error('화면에서 못 찾음: ' + f + ' ' + JSON.stringify(ui().map((x) => x.text || x.desc).filter(Boolean)).slice(0, 300)) }
+const tap = async (f) => { const e = await find(f); sh(`input tap ${e.x} ${e.y}`); await W(600) }, until = async (f, n = 20) => { for (let i = 0; i < n; i++) { if (await f()) return true; await W(500) } return false }
+const show = (spec) => sh(`am start -n app.gps.host/.HostActivity --es show '${spec}'`), widgetId = (n) => adb('logcat', '-d', '-s', 'GPSHost:I').trim().split('\n').map((l) => new RegExp(`: ${n} (\\d+)`).exec(l)?.[1]).filter(Boolean).at(-1)
+
+const today = dbm.today()
+dbm.save([{ id: 'eg', set: { type: 'goal', title: '한강 완주', status: 'doing' } }, { id: 'ep', set: { type: 'plan', title: '신발 사기', date: today, links: ['eg'] } }, { id: 'eq', set: { type: 'plan', title: '코스 보기', date: today, links: ['eg'] } },
+  { id: 'pg', set: { type: 'page', title: '장보기', fav: 1, blocks: [{ id: 'b1', type: 'checkListItem', props: { checked: false }, content: [{ type: 'text', text: '우유', styles: {} }], children: [] }, { id: 'b2', type: 'checkListItem', props: { checked: false }, content: [{ type: 'text', text: '달걀', styles: {} }], children: [] }] } },
+  { id: 'bd', set: { type: 'db', title: '빈 보드', schema: [{ id: 's', name: '분류', type: 'text' }, { id: 'n', name: '금액', type: 'number', format: 'won' }], views: [{ id: 'v1', name: '보드', kind: 'board', group: 's' }, { id: 'v2', name: '금액별', kind: 'board', group: 'n', hide: ['₩1,000'] }] } },
+  { id: 'md', set: { type: 'page', title: '굵은 글', blocks: [{ id: 'm1', type: 'paragraph', content: [{ type: 'text', text: '“목표”', styles: { bold: true } }, { type: 'text', text: '를 정해요', styles: {} }], children: [] }] } }], 'app')
+adb('reverse', `tcp:${Q}`, `tcp:${Q}`); sh('pm grant app.gps android.permission.POST_NOTIFICATIONS'); sh('appwidget grantbind --package app.gps.host --user 0'); sh('cmd uimode night no'); adb('logcat', '-c')
+console.log('기기', sh('getprop ro.build.version.release').trim(), sh('dumpsys webviewupdate').match(/Current WebView package[^\n]*/)?.[0])
+const [dev] = await _android.devices(); let p
+
+await part('주소와 로그인', async () => {
+  sh('am start -n app.gps/.SetupActivity'); await tap((e) => e.id.endsWith('/url')); sh(`input text ${U}`); shot('주소'); await tap((e) => e.id.endsWith('/save'))
+  p = await (await dev.webView({ pkg: 'app.gps' }, { timeout: 30000 })).page(); p.setDefaultTimeout(15000); p.on('pageerror', (e) => { bad++; console.log('페이지 오류', e.stack.slice(0, 500)) })
+  await p.waitForSelector('input[type=password]'); shot('로그인'); await p.fill('input[type=password]', pw); await p.press('input[type=password]', 'Enter'); await p.waitForSelector('.home'); await W(2500); ok('주소를 적고 로그인한다', true); shot('홈')
+})
+const go = async (h) => { await p.evaluate((h) => { location.hash = h }, h); await W(1200) }, wide = () => p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)
+await part('화면', async () => {
+  for (const [h, n] of [['', '홈'], ['gps', 'GPS'], ['bd', '빈 보드'], ['md', '굵은 글'], ['pg', '장보기']]) { await go(h); ok(`${n}: 옆으로 넘치지 않는다`, await wide()); shot('밝게-' + n) }
+  await go('bd'); ok('줄이 없는 보드가 열린다', await p.locator('.dbv [role=tab]').count() === 2)
+  dbm.save([], 'app'); await p.evaluate((c) => fetch('/api/sync', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ since: 0, changes: c }) }), [{ id: 'r1', set: { type: 'page', parent: 'bd', title: '천 원', props: { n: 1000 } } }, { id: 'r2', set: { type: 'page', parent: 'bd', title: '이천 원', props: { n: 2000 } } }]); await W(1200)
+  await p.click('.dbv [role=tab]:has-text("금액별")'); await W(500); ok('예전에 숨긴 묶음은 숨어 있다', await p.locator('.board section', { hasText: '₩1,000' }).count() === 0 && await p.locator('.board section', { hasText: '₩2,000' }).count() === 1)
+  await p.click('.dbv [aria-label="보기 설정"]'); await W(300); await p.locator('.pop button', { hasText: '보이는 묶음' }).first().click(); await W(300); await p.locator('.pop button', { hasText: '₩1,000' }).last().click(); await W(1200); shot('묶음 메뉴'); ok('메뉴에서 다시 켠다', !get('bd').views[1].hide.length, get('bd').views[1].hide); await p.keyboard.press('Escape'); await p.keyboard.press('Escape')
+})
+await part('적기와 끊김', async () => {
+  await go('pg'); await p.locator('.title').click(); await W(600); sh('input keyevent KEYCODE_MOVE_END'); sh('input text abc'); ok('화면 키보드로 제목을 고친다', await until(() => get('pg').title.includes('abc')), get('pg').title); shot('키보드'); sh('input keyevent 111')
+  cut = /^\/api\//; await go('md'); await p.locator('.title').click(); await p.evaluate(() => { getSelection().modify('move', 'forward', 'documentboundary'); document.execCommand('insertText', false, '가'.repeat(10001)) }); await W(500); await go('pg'); await p.locator('.title').click(); await p.evaluate(() => document.execCommand('insertText', false, 'X')); await W(800); cut = null
+  await p.evaluate(() => dispatchEvent(new Event('online'))); ok('끊겼다 이어지면, 거절된 것이 있어도 나머지는 올라간다', await until(() => get('pg').title.includes('X'), 60), get('pg').title); ok('거절된 글은 서버를 바꾸지 않는다', get('md').title === '굵은 글')
+  await go('md'); await p.locator('.title').click(); await p.evaluate(() => { document.execCommand('selectAll'); document.execCommand('insertText', false, '고친 글') }); ok('고치면 다시 올라간다', await until(() => get('md').title === '고친 글'), get('md').title.slice(0, 30))
+})
+await part('내보내기', async () => { await go('md'); await p.click('[aria-label="페이지 메뉴"]'); await W(400); await p.click('.pop >> text=Markdown'); const f = () => sh('ls /sdcard/Download').trim(); ok('Markdown 파일이 다운로드에 저장된다', await until(() => /\.md/.test(f())), f()); ok('굵은 글과 조사가 그대로다', sh('cat /sdcard/Download/*.md').includes('를 정해요'), sh('cat /sdcard/Download/*.md')); await p.keyboard.press('Escape') })
+
+await part('위젯', async () => {
+  dbm.since(0); show('Glance:380x190,Today:185x220,Next:185x220,Gps:380x220'); await W(5000); shot('위젯1'); show('Cal:380x300,Week:380x130,Add:380x70,Recent:185x200,Progress:185x200'); await W(4000); shot('위젯2')
+  sh('cmd uimode night yes'); await W(3000); shot('위젯2-어둡게'); show('Glance:380x190,Today:185x220,Worry:185x220'); await W(4000); shot('위젯1-어둡게'); sh('cmd uimode night no'); await W(2000)
+  await tap((e) => e.desc === '신발 사기, 완료' || (e.desc.includes('신발 사기') && e.desc.includes('완료'))); ok('오늘 위젯에서 체크하면 서버에 들어간다', await until(() => get('ep').status === 'done'), get('ep').status); shot('오늘 체크')
+  show('Add:380x70'); await W(2500); await tap((e) => e.id.endsWith('/a_plan')); await find((e) => e.id.endsWith('/text')); sh('input text memo123'); await W(500); shot('빠른 추가'); await tap((e) => e.id.endsWith('/save')); ok('빠른 추가가 서버에 들어간다', await until(() => named('memo123')))
+})
+await part('페이지 위젯', async () => {
+  show('Page:380x300'); await W(2500); sh(`am start -n app.gps.host/.HostActivity --es config ${widgetId('Page')}`); await tap((e) => e.text.startsWith('장보기')); await W(3000)
+  const box = (t) => ui().find((e) => e.desc.startsWith(t + ', 완료'))?.desc
+  ok('고정한 페이지가 보인다', box('우유') === '우유, 완료', ui().map((e) => e.desc)); await tap((e) => e.desc === '우유, 완료'); ok('페이지 위젯에서 체크하면 서버에 들어간다', await until(() => get('pg').blocks[0].props.checked)); await W(2500); ok('체크가 그대로 보인다', box('우유') === '우유, 완료 취소', box('우유'))
+  cut = /^\/api\/widget\/page\//; await tap((e) => e.desc === '달걀, 완료'); ok('페이지를 다시 못 받아도 체크는 서버에 들어간다', await until(() => get('pg').blocks[1].props.checked)); await W(5000); shot('페이지 위젯 끊김'); ok('페이지를 다시 못 받아도 체크가 남는다', box('달걀') === '달걀, 완료 취소', box('달걀'))
+  cut = null; await p.evaluate((c) => fetch('/api/sync', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ since: 0, changes: c }) }), [{ id: 'eq', set: { title: '코스 다시 보기' } }]).catch(() => { }); sh('am start -n app.gps/.MainActivity'); await W(3000); sh('am start -n app.gps.host/.HostActivity'); ok('이어지면 서버 값과 맞는다', await until(() => box('달걀') === '달걀, 완료 취소', 10), box('달걀')); shot('페이지 위젯 이어짐')
+})
+await part('어두운 화면', async () => { sh('cmd uimode night yes'); sh('am start -n app.gps/.MainActivity'); await W(2500); for (const [h, n] of [['', '홈'], ['bd', '보드'], ['pg', '장보기']]) { await go(h); ok(`어두운 ${n}: 옆으로 넘치지 않는다`, await wide()); shot('어둡게-' + n) } })
+const crash = adb('logcat', '-d').split('\n').filter((l) => /FATAL EXCEPTION|ANR in app\.gps|GPS *: widget/.test(l)); ok('앱이 멈춘 기록이 없다', !crash.length, crash)
+s.kill(); console.log(bad ? `실패 ${bad}` : '모두 통과'); process.exit(bad ? 1 : 0)

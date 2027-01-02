@@ -245,7 +245,7 @@
 			buildSettings = {
 				PRODUCT_BUNDLE_IDENTIFIER = "$(GPS_ID).uitests";
 				PRODUCT_NAME = "$(TARGET_NAME)";
-				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx";
 				TEST_TARGET_NAME = GPS;
 			};
 			name = Debug;
@@ -255,7 +255,7 @@
 			buildSettings = {
 				PRODUCT_BUNDLE_IDENTIFIER = "$(GPS_ID).uitests";
 				PRODUCT_NAME = "$(TARGET_NAME)";
-				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx";
 				TEST_TARGET_NAME = GPS;
 			};
 			name = Release;

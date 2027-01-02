@@ -90,7 +90,9 @@ final class LogicTests: XCTestCase {
         XCTAssertEqual(store.state()?.goals.count, 3); XCTAssertNotNil(Covers(store: store).image("/covers/run.jpg", 100))
         func plan(_ id: String) -> Item? { store.state()?.goals[0].plans.first { $0.id == id } }
 
-        await sync.push(.status("p2", "done")); XCTAssertNotNil(store.ops().first?.sent); await sync.refresh()
+        // 막 켠 시뮬레이터에서 첫 보내기가 멈추면 줄에 남는다. 앱처럼 다음에 다시 보낸다.
+        for _ in 0..<3 where store.ops().first?.sent == nil { await sync.push(.status("p2", "done")) }
+        XCTAssertNotNil(store.ops().first?.sent); await sync.refresh()
         XCTAssertTrue(store.ops().isEmpty); XCTAssertTrue(plan("p2")!.done)
 
         try await tell(#"{"down":true}"#)

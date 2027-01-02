@@ -3,6 +3,9 @@ import { evaluate, isDate, toDate, fromDate, str } from './formula.js'
 // ctx: { get(id), rows(dbId), linked(id) }
 export const TYPES = { goal: '목표', plan: '계획', system: '시스템', worry: '고민' }, KINDS = { ...TYPES, page: '페이지', db: '데이터베이스' }
 export const STATUS = { todo: '시작 전', doing: '진행 중', paused: '쉬는 중', done: '완료' }, DAYS = ['일', '월', '화', '수', '목', '금', '토']
+// 홈에 놓을 수 있는 것. GPS 데이터베이스의 home에 보일 것만 순서대로 담고, 비어 있으면 기본 구성을 쓴다.
+export const HOME = { today: '오늘', goals: '목표', won: '이룬 목표', soon: '다가오는 계획', worry: '고민', fav: '즐겨찾기', recent: '최근에 고친 것' }
+export const homeOf = (gps) => Array.isArray(gps?.home) ? [...new Set(gps.home)].filter((k) => Object.hasOwn(HOME, k)) : ['today', 'goals', 'won']
 export const COLORS = { gray: '회색', brown: '갈색', orange: '주황', yellow: '노랑', green: '초록', blue: '파랑', purple: '보라', pink: '분홍', red: '빨강' }
 export const PTYPES = { text: '텍스트', number: '숫자', select: '선택', multi: '다중 선택', status: '상태', date: '날짜', checkbox: '체크박스', url: 'URL', email: '이메일', phone: '전화번호', files: '파일', place: '장소', relation: '관계형', rollup: '롤업', formula: '수식', button: '버튼', created: '생성 일시', edited: '편집 일시', uid: 'ID' }
 export const VKINDS = { table: '표', board: '보드', list: '리스트', gallery: '갤러리', calendar: '캘린더', timeline: '타임라인', chart: '차트', form: '양식' }

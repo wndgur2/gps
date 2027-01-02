@@ -1,5 +1,5 @@
 import { createSignal, createMemo, For, Show } from 'solid-js'
-import { items, tree, find, peek, name, josa, create, draft, notDraft, update, remove, restore, copyOf, related, status, ctx, ops, trashed, rawOf, destroy } from './store'
+import { items, tree, find, peek, name, josa, create, update, remove, restore, copyOf, related, status, ctx, ops, trashed, rawOf, destroy } from './store'
 import { I, ic, IconBtn, Mark, Cover, menu, askText, copyText, say, pickPage, pickIcon, confirm } from './ui'
 
 const saved = (k) => { const [s, set] = createSignal(new Set(JSON.parse(localStorage[k] ?? '[]'))); return [(i) => s().has(i), (i, v) => { const n = new Set(s()); (v ?? !n.has(i)) ? n.add(i) : n.delete(i); set(n); localStorage[k] = JSON.stringify([...n]) }] }
@@ -7,7 +7,6 @@ const [isOpen, flip] = saved('tree')
 export const url = (id) => location.origin + '/#' + id
 // 목표를 지우면 그 목표에만 딸린 계획, 시스템, 고민도 함께 지운다
 export function drop(i, go) {
-  notDraft(i)
   const x = peek(i), own = x.type === 'goal' ? related(i).filter((y) => peek(y).type !== 'goal' && related(y, 'goal').length === 1) : [], kids = ops.family(i, ctx).length + own.length
   if (go && location.hash.slice(1).split('/')[0] === i) go(x.parent && peek(x.parent) ? x.parent : x.type !== 'goal' && ops.isGps(x) ? related(i, 'goal')[0] ?? 'gps' : ''); remove([i, ...own])
   say(kids ? `${josa(name(x), '과', '와')} 딸린 항목 ${kids}개를 휴지통으로 보냈어요` : `${josa(name(x), '을', '를')} 휴지통으로 보냈어요`, () => { restore([i, ...own]); go?.(i) })
@@ -34,9 +33,9 @@ const SAY = { saving: '저장 중', busy: '동기화 중', ok: '동기화됨', o
 export default function Side(p) {
   const favs = createMemo(() => items().filter((x) => x.fav).sort((a, b) => a.fav - b.fav).map((x) => x.id)), goals = createMemo(() => items().filter((x) => x.type === 'goal').map((x) => x.id)), L = (l) => <For each={l()}>{(i) => <Node id={i} cur={p.cur} go={p.go} flat={l === favs} />}</For>
   const Top = (t) => <button class="row" aria-current={p.cur() === t.k ? 'page' : undefined} onClick={() => t.f ? t.f() : p.go(t.k)}><I d={t.d} /><span>{t.t}</span><Show when={t.h}><kbd>{t.h}</kbd></Show></button>
-  return <nav class="side" aria-label="메뉴"><div class="list"><Top k="search" t="검색" d={ic.search} h={p.mac ? '⌘K' : 'Ctrl K'} f={p.search} /><Top k="" t="모든 목표" d={ic.grid} /><Top k="gps" t="GPS" d={ic.db} /><Top k="graph" t="그래프" d={ic.graph} /></div>
+  return <nav class="side" aria-label="메뉴"><div class="list"><Top k="search" t="검색" d={ic.search} h={p.mac ? '⌘K' : 'Ctrl K'} f={p.search} /><Top k="" t="홈" d={ic.home} /><Top k="gps" t="GPS" d={ic.db} /><Top k="graph" t="그래프" d={ic.graph} /></div>
     <Show when={favs().length}><Sec k="fav" t="즐겨찾기">{L(favs)}</Sec></Show><Sec k="goal" t="목표" add={p.addGoal} addT="새 목표">{L(goals)}</Sec>
-    <Sec k="page" t="페이지" add={() => p.go(draft({ type: 'page' }).id)} addT="새 페이지"><div onDragOver={(e) => held && e.preventDefault()} onDrop={(e) => { e.preventDefault(); if (held && !ops.isGps(peek(held))) update(held, { parent: null }); held = null }}><For each={tree().get('') ?? []}>{(i) => <Node id={i} cur={p.cur} go={p.go} />}</For><button class="row quiet" onClick={(e) => p.addMenu(e.currentTarget)}><I d={ic.plus} /><span>새로 만들기</span></button></div></Sec>
+    <Sec k="page" t="페이지" add={() => p.go(create({ type: 'page' }).id)} addT="새 페이지"><div onDragOver={(e) => held && e.preventDefault()} onDrop={(e) => { e.preventDefault(); if (held && !ops.isGps(peek(held))) update(held, { parent: null }); held = null }}><For each={tree().get('') ?? []}>{(i) => <Node id={i} cur={p.cur} go={p.go} />}</For><button class="row quiet" onClick={(e) => p.addMenu(e.currentTarget)}><I d={ic.plus} /><span>새로 만들기</span></button></div></Sec>
     <div class="foot"><Top k="trash" t="휴지통" d={ic.trash} /><button class="row" onClick={(e) => p.settings(e.currentTarget)}><I d={ic.gear} /><span>설정</span></button><p class="st" role="status">{SAY[status()]}</p></div></nav>
 }
 const ago = (t) => { const n = Math.floor((Date.now() - t) / 864e5); return n < 1 ? '오늘' : n < 2 ? '어제' : `${n}일 전` }

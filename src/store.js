@@ -3,9 +3,9 @@ import { createStore, setMany, values, clear } from 'idb-keyval'
 import * as net from './sync'
 import { textOf } from '../shared/blocks.js'
 
-import { TYPES, KINDS, STATUS, DAYS, GPS, isGps, read, propsOf, dbIdOf } from '../shared/data.js'
+import { TYPES, KINDS, STATUS, DAYS, GPS, isGps, read, propsOf, dbIdOf, HOME, homeOf } from '../shared/data.js'
 import * as ops from '../shared/ops.js'
-export { TYPES, KINDS, STATUS, DAYS, isGps }
+export { TYPES, KINDS, STATUS, DAYS, isGps, HOME, homeOf }
 export const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 export const day = (s) => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d) }
 export const shortDate = (s) => { const d = day(s); return `${d.getMonth() + 1}월 ${d.getDate()}일` }
@@ -29,7 +29,7 @@ export const find = (id) => { if (!id) return; const x = cell(id)[0](); return x
 export const peek = (id) => { const x = map.get(id); return x ? x.deletedAt ? undefined : x : id === 'gps' ? GPS : undefined }
 export const rawOf = (id) => map.get(id)
 
-const LIGHT = new Set(['title', 'blocks', 'cover', 'accent', 'updatedAt', 'sample', 'icon', 'font', 'small', 'wide', 'locked', 'comments', 'pub', 'every']), NET = new Set(['type', 'links', 'parent', 'order', 'deletedAt', 'tpl', 'sync'])
+const LIGHT = new Set(['title', 'blocks', 'cover', 'accent', 'updatedAt', 'sample', 'icon', 'font', 'small', 'wide', 'locked', 'comments', 'pub', 'every', 'home']), NET = new Set(['type', 'links', 'parent', 'order', 'deletedAt', 'tpl', 'sync'])
 function place(x) {
   const old = map.get(x.id); map.set(x.id, x); cell(x.id)[1](x)
   let heavy = !old, web = !old; if (old) for (const k in x) if (x[k] !== old[k]) { if (!LIGHT.has(k)) heavy = true; if (NET.has(k)) web = true }
@@ -46,14 +46,6 @@ addEventListener('visibilitychange', () => document.hidden && flush()); addEvent
 
 const make = (x) => ({ id: crypto.randomUUID(), type: 'plan', title: '', status: 'todo', date: null, days: [], links: [], blocks: [], cover: null, accent: '#386f3b', order: Date.now(), createdAt: Date.now(), updatedAt: Date.now(), ...x })
 export function create(p) { const x = make(p); batch(() => put(x)); return x }
-// 새로 만들고 아무것도 적지 않은 채 떠난 항목은 남기지 않는다
-const drafts = new Set(), dropped = new Set()
-export const draft = (p) => { const x = create(p); drafts.add(x.id); return x }
-export const unused = (id) => { const x = drafts.has(id) && peek(id); return !!x && !x.title.trim() && !x.cover && !x.icon && !x.date && !x.days.length && !x.fav && !x.pub && !x.comments?.length && !x.links.length && !Object.keys(x.props ?? {}).length && !related(id).length && !tree().get(id)?.length && x.blocks.every((b) => b.type === 'paragraph' && !b.children?.length && !text(b).trim()) }
-// 직접 삭제하는 항목은 비어 있어도 휴지통으로 보낸다
-export const notDraft = (id) => drafts.delete(id)
-export const wasDraft = (id) => dropped.has(id)
-export const discard = (id) => { drafts.delete(id); dropped.add(id); remove([id]); destroy([id]) }
 export function update(id, p) { const x = map.get(id) ?? (id === 'gps' ? GPS : null); if (x) batch(() => put({ ...x, ...p, updatedAt: Date.now() })) }
 // shared/ops.js가 돌려준 바꿀 것들을 한 번에 적용한다
 export const commit = (ch) => batch(() => ch.forEach(({ id, set }) => { const x = map.get(id); set.purged ? put({ id, type: x.type, title: '', blocks: [], links: [], days: [], order: 0, purged: true, deletedAt: x.deletedAt, updatedAt: Date.now() }) : put(x || id === 'gps' ? { ...(x ?? GPS), ...set, ...(!('deletedAt' in set) && { updatedAt: Date.now() }) } : make({ id, ...set })) }))

@@ -26,6 +26,11 @@ export function addRow(db, ctx, { set = {}, tpl, id = ctx.newId(), plus = 0 } = 
   const kids = family(t.id, ctx), m = new Map([[t.id, id], ...kids.map((i) => [i, ctx.newId()])]), c = clone(t, m, {}); delete c.every
   return [{ id, set: uids(db, { ...c, ...base, type: c.type, blocks: c.blocks, title: c.title, ...(gps && { parent: null, ...(set.type && set.type !== t.type && first) }), ...set, props: { ...c.props, ...set.props }, tpl: false }, ctx, plus) }, ...kids.map((i) => ({ id: m.get(i), set: clone(ctx.raw(i), m, {}) }))]
 }
+// 페이지를 목표, 계획, 시스템, 고민으로 정한다. 목표 아래에 있었거나 목표를 보다가 만들었으면 그 목표에 잇는다.
+export function become(x, type, ctx, goal) {
+  const up = [x.parent, goal].map((i) => i && ctx.get(i)).filter((y) => y?.type === 'goal' && y.id !== x.id).map((y) => y.id)
+  return [{ id: x.id, set: uids(ctx.get('gps'), { type, status: ['goal', 'system'].includes(type) ? 'doing' : 'todo', parent: null, links: type === 'goal' ? x.links ?? [] : [...new Set([...(x.links ?? []), ...up])], props: { ...x.props } }, ctx) }]
+}
 export function setValues(x, db, vals, ctx) {
   const out = new Map(); for (const [pid, v] of Object.entries(vals)) { const p = propOf(db, pid); if (!p) continue; const cur = out.get(x.id) ? { ...x, ...out.get(x.id) } : x; for (const w of write(cur, p, v, ctx)) out.set(w.id, { ...out.get(w.id), ...w.set }) } return [...out].map(([id, set]) => ({ id, set }))
 }

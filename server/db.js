@@ -51,12 +51,12 @@ const OK = {
   cover: (v) => v === null || (typeof v === 'string' && /^(\/(covers|files)\/[\w.-]+$|https:\/\/|data:image\/)/.test(v)), accent: (v) => /^#[0-9a-f]{6}$/i.test(v),
   order: num, createdAt: num, updatedAt: num, deletedAt: (v) => v === null || num(v), sample: (v) => typeof v === 'boolean',
   icon: (v) => v === null || (typeof v === 'string' && v.length <= 300 && !/[<>]/.test(v)), parent: id0, sub: id0, del: id0, tplDefault: id0, props: obj, schema: (v) => Array.isArray(v) && v.length <= 500 && v.every((p) => obj(p) && /^[\w$-]{1,64}$/.test(p.id) && typeof p.name === 'string' && Object.hasOwn(PTYPES, p.type)) && new Set(v.map((p) => p.id)).size === v.length,
-  views: (v) => Array.isArray(v) && v.every((w) => obj(w) && typeof w.id === 'string' && Object.hasOwn(VKINDS, w.kind)), comments: (v) => Array.isArray(v) && v.every((c) => obj(c) && typeof c.id === 'string' && typeof c.text === 'string'), fav: (v) => v === null || num(v), pub: (v) => v === null || /^[\w-]{16,64}$/.test(v), font: (v) => v === null || v === 'serif' || v === 'mono', titleName: (v) => typeof v === 'string' && v.length <= 200, every: (v) => v === null || obj(v), after: (v) => Array.isArray(v) && v.every((d) => typeof d === 'string'),
+  views: (v) => Array.isArray(v) && v.every((w) => obj(w) && typeof w.id === 'string' && Object.hasOwn(VKINDS, w.kind)), comments: (v) => Array.isArray(v) && v.every((c) => obj(c) && typeof c.id === 'string' && typeof c.text === 'string'), fav: (v) => v === null || num(v), pub: (v) => v === null || /^[\w-]{16,64}$/.test(v), font: (v) => v === null || v === 'serif' || v === 'mono', home: (v) => v === null || (Array.isArray(v) && v.length <= 20 && v.every((k) => typeof k === 'string')), titleName: (v) => typeof v === 'string' && v.length <= 200, every: (v) => v === null || obj(v), after: (v) => Array.isArray(v) && v.every((d) => typeof d === 'string'),
   ...Object.fromEntries(['small', 'wide', 'locked', 'tpl', 'sync', 'purged'].map((k) => [k, (v) => v === null || typeof v === 'boolean'])),
 }
 // 없던 칸을 되돌리면 null이 온다. 이 칸들은 빈 값으로 읽는다.
 const EMPTY = { title: '', titleName: '', days: [], links: [], blocks: [], props: {}, schema: [], views: [], comments: [], after: [], sample: false }
-const QUIET = new Set(['order', 'updatedAt', 'createdAt', 'sample', 'fav', 'del', 'every', 'comments'])
+const QUIET = new Set(['order', 'updatedAt', 'createdAt', 'sample', 'fav', 'del', 'every', 'comments', 'home'])
 const same = (a, b) => a === b || JSON.stringify(a ?? null) === JSON.stringify(b ?? null)
 
 // 바뀌기 전 값을 항상 이력에 남긴다. 앱에서 이어 치는 글은 10분 단위로 한 번만 남긴다.

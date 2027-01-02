@@ -24,11 +24,7 @@ struct Store: Sendable {
     func url(_ name: String) -> URL { dir.appending(path: name) }
     func read<T: Decodable>(_ name: String, _: T.Type = T.self) -> T? { (try? Data(contentsOf: url(name))).flatMap { try? JSONDecoder().decode(T.self, from: $0) } }
     func write(_ name: String, _ data: Data) {
-        #if os(iOS)
         try? data.write(to: url(name), options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
-        #else
-        try? data.write(to: url(name), options: .atomic)
-        #endif
     }
     func save<T: Encodable>(_ name: String, _ v: T) { if let d = try? JSONEncoder().encode(v) { write(name, d) } }
     func remove(_ name: String) { try? FileManager.default.removeItem(at: url(name)) }

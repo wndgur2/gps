@@ -20,12 +20,7 @@ import XCTest
     private func save(_ v: some View, _ name: String) throws {
         let r = ImageRenderer(content: v); r.scale = 1.5
         let img = try XCTUnwrap(r.cgImage), dir = URL(filePath: "/tmp/gps-shots"); try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        #if os(macOS)
-        let os = "mac"
-        #else
-        let os = "ios"
-        #endif
-        let d = try XCTUnwrap(CGImageDestinationCreateWithURL(dir.appending(path: "\(os)-\(name).jpg") as CFURL, "public.jpeg" as CFString, 1, nil))
+        let d = try XCTUnwrap(CGImageDestinationCreateWithURL(dir.appending(path: "\(name).jpg") as CFURL, "public.jpeg" as CFString, 1, nil))
         CGImageDestinationAddImage(d, img, [kCGImageDestinationLossyCompressionQuality: 0.7] as CFDictionary); XCTAssertTrue(CGImageDestinationFinalize(d))
     }
 
@@ -52,12 +47,10 @@ import XCTest
             [Shot(.systemSmall, PageView(entry: e)), Shot(.systemSmall, TodayView(entry: out)), Shot(.systemMedium, WeekView(entry: e)), Shot(.systemMedium, RecentView(entry: e))],
             [Shot(.systemSmall, TodayView(entry: quiet)), Shot(.systemSmall, PageView(entry: lost)), Shot(.systemMedium, AddView(entry: e)), Shot(.systemMedium, CalendarView(entry: later))],
         ]
-        #if os(iOS)
         var inline = e; inline.goal = "g1"
         let lock: [(CGFloat, AnyView)] = [(160, AnyView(TodayView(entry: e).environment(\.family, .accessoryRectangular))), (160, AnyView(GlanceView(entry: at("g1")).environment(\.family, .accessoryRectangular))), (160, AnyView(NextView(entry: inline).environment(\.family, .accessoryRectangular))),
             (72, AnyView(ProgressCard(entry: at("g1")).environment(\.family, .accessoryCircular))), (72, AnyView(AddView(entry: e).environment(\.family, .accessoryCircular)))]
         try save(HStack(spacing: 20) { ForEach(lock.indices, id: \.self) { lock[$0].1.frame(width: lock[$0].0, height: 72) } }.padding(24).background(.black).foregroundStyle(.white).environment(\.colorScheme, .dark), "lock")
-        #endif
         for (k, scheme) in [("light", ColorScheme.light), ("dark", .dark)] {
             try save(sheet(goals).environment(\.colorScheme, scheme), "goals-\(k)"); try save(sheet(days).environment(\.colorScheme, scheme), "days-\(k)")
         }

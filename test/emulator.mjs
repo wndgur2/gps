@@ -87,8 +87,8 @@ if (existsSync('/tmp/preset.apk')) await part('주소를 넣어 빌드한 앱', 
 await part('소셜 로그인', async () => {
   const B = 'com.android.chrome'; if (!sh('pm list packages ' + B).includes(B)) return ok('Chrome이 있는 기기다', false)
   // Chrome의 첫 안내 화면을 건너뛴다
-  sh(`am set-debug-app --persistent ${B}`); sh(`'echo "chrome --disable-fre --no-first-run --no-default-browser-check" > /data/local/tmp/chrome-command-line'`); sh('am force-stop ' + B); console.log('Chrome', sh(`dumpsys package ${B}`).match(/versionName=\S+/)?.[0])
-  const open = async () => { sh('pm clear ' + APP); sh('pm grant ' + APP + ' android.permission.POST_NOTIFICATIONS'); sh('am start -n ' + APP + '/app.gps.MainActivity') }, front = () => sh('dumpsys activity activities').match(/(?:topResumedActivity|ResumedActivity)[^\n]*/)?.[0] ?? ''
+  sh(`am set-debug-app --persistent ${B}`); sh('echo "chrome --disable-fre --no-first-run --no-default-browser-check" > /data/local/tmp/chrome-command-line'); sh('am force-stop ' + B); console.log('Chrome', sh(`dumpsys package ${B}`).match(/versionName=\S+/)?.[0])
+  const open = async () => { sh('pm clear ' + APP); sh('pm grant ' + APP + ' android.permission.POST_NOTIFICATIONS'); sh('am start -n ' + APP + '/app.gps.MainActivity'); const e = await find((e) => e.id.endsWith('/url') || /Google/.test(e.text + e.desc), 25); if (e.id.endsWith('/url')) { sh(`input tap ${e.x} ${e.y}`); sh(`input text ${U}`); await tap((e) => e.id.endsWith('/save')) } }, front = () => sh('dumpsys activity activities').match(/(?:topResumedActivity|ResumedActivity)[^\n]*/)?.[0] ?? ''
   for (const [name, tapTo] of [['Google', '동의하기'], ['카카오', null]]) {
     await open(); await tap((e) => (e.text + e.desc).includes(name)); if (tapTo) { await find((e) => e.text === tapTo || e.desc === tapTo, 25); shot('소셜-동의'); await tap((e) => e.text === tapTo || e.desc === tapTo) }
     const back = await until(() => front().includes('app.gps.MainActivity'), 30); shot('소셜-돌아옴-' + name); ok(`${name}: 묻는 화면 없이 앱으로 돌아온다`, back, [front(), ui().map((x) => x.text || x.desc).filter(Boolean)])

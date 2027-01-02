@@ -11,14 +11,18 @@
 JDK와 Android SDK가 필요합니다. `ANDROID_HOME`을 정하거나 `local.properties`에 `sdk.dir`을 적습니다.
 
 ```bash
-./gradlew assembleRelease -PgpsServer=https://주소 -PgpsVersionCode=2
+./make-key.sh                             # 서명 키. 처음 한 번만
+./gradlew assembleRelease -PgpsServer=https://주소 -PgpsVersionCode=2   # 웹에서 나눠 줄 APK
+./gradlew bundleRelease -PgpsServer=https://주소 -PgpsVersionCode=2     # Play 스토어에 올릴 AAB
 adb install -r app/build/outputs/apk/release/app-release.apk
 ```
 
-- `gpsServer`는 첫 화면에 미리 채워 둘 주소이고, 빼도 됩니다. 저장소에는 적지 않습니다.
-- `gpsVersionCode`는 새로 배포할 때마다 올립니다.
+- `gpsServer`는 앱이 열 주소입니다. 빼면 처음 열 때 묻습니다. 저장소에는 적지 않습니다.
+- `gpsVersionCode`는 새로 배포할 때마다 올립니다. 웹과 Play 스토어가 같은 번호를 이어서 씁니다.
 - 위젯의 테마 색은 Android 12부터 적용됩니다. 그 아래에서는 초록으로 남습니다.
-- 서명은 기본 디버그 키(`~/.android/debug.keystore`)를 씁니다. 다른 컴퓨터에서 빌드하면 키가 달라 덮어 설치되지 않으니, 계속 쓸 키 파일을 옮겨 둡니다.
+- 서명 키는 `~/.incipit/release.jks`, 비밀번호는 `~/.gradle/gradle.properties`에 있습니다. 잃으면 웹에서 받은 앱을 업데이트할 수 없으니 둘 다 따로 보관합니다. 키가 없으면 디버그 키로 서명되며, 그런 APK는 나눠 주지 않습니다.
+- Play Console에서는 첫 출시 전에 앱 서명 키를 이 키로 바꿉니다. Google이 만든 키를 쓰면 웹에서 받은 앱과 서로 업데이트되지 않습니다.
+- 패키지 이름이 `app.gps`인 예전 앱은 따로 깔리므로 지웁니다. 둘 다 있으면 소셜 로그인이 예전 앱으로 돌아갈 수 있습니다.
 - 서버 주소는 나중에 앱 아이콘을 길게 눌러 **주소 바꾸기**에서 바꿉니다. 바꾸면 기기에 받아 둔 내용과 보내지 못한 변경은 지워집니다.
 
 소셜 로그인은 브라우저에서 하고 `gps://login`으로 돌아옵니다. 다른 계정으로 로그인하면 받아 둔 내용과 보내지 못한 변경을 비우고 새로 받습니다.

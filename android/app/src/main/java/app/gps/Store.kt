@@ -23,7 +23,11 @@ object Store {
     private val pages = HashMap<String, JSONObject?>()
     private val months = HashMap<String, JSONObject?>()
 
-    fun init(c: Context) { ctx = c.applicationContext; prefs = ctx.getSharedPreferences("gps", Context.MODE_PRIVATE) }
+    fun init(c: Context) {
+        ctx = c.applicationContext; prefs = ctx.getSharedPreferences("gps", Context.MODE_PRIVATE)
+        // 주소를 넣어 빌드한 앱은 주소를 묻지 않고 바로 연다
+        if (!prefs.contains("server")) origin(BuildConfig.SERVER)?.let { prefs.edit().putString("server", it).apply() }
+    }
 
     // ── 서버 주소 ──
     val server: String? get() = prefs.getString("server", null)

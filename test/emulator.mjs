@@ -1,6 +1,6 @@
-import { _android } from 'playwright-core'; import { spawn, execFileSync } from 'node:child_process'; import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { join } from 'node:path'; import http from 'node:http'
+import { _android } from 'playwright-core'; import { spawn, execFileSync } from 'node:child_process'; import { existsSync, mkdtempSync, mkdirSync, writeFileSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { join } from 'node:path'; import http from 'node:http'
 // 안드로이드 에뮬레이터에서 앱과 위젯을 확인한다. 디버그 APK 두 개(app, host)를 먼저 깔아 둔다.
-const A = join(import.meta.dirname, '..'), d = mkdtempSync(join(tmpdir(), 'gps-emu-')); process.env.DATA_DIR = d; const P = 18105, Q = 18106, U = `http://localhost:${Q}`, SHOT = process.env.SHOTS ?? '/tmp/emu'; mkdirSync(SHOT, { recursive: true })
+const APP = 'io.github.wndgur2.incipit', A = join(import.meta.dirname, '..'), d = mkdtempSync(join(tmpdir(), 'gps-emu-')); process.env.DATA_DIR = d; const P = 18105, Q = 18106, U = `http://localhost:${Q}`, SHOT = process.env.SHOTS ?? '/tmp/emu'; mkdirSync(SHOT, { recursive: true })
 const imp = (f) => import('file://' + encodeURI(A + '/server/' + f)), { setPassword } = await imp('auth.js'), dbm = await imp('db.js'), mine = (f) => dbm.as('owner', f), get = (id) => mine(() => dbm.since(0)).find((x) => x.id === id), named = (t) => mine(() => dbm.since(0)).find((x) => x.title === t)
 const pw = 'emu' + Math.random().toString(36).slice(2); await setPassword(pw)
 const today = dbm.today()
@@ -21,13 +21,13 @@ const tap = async (f) => { const e = await find(f); sh(`input tap ${e.x} ${e.y}`
 const show = (spec) => sh(`am start -n app.gps.host/.HostActivity --es show '${spec}'`), widgetId = (n) => adb('logcat', '-d', '-s', 'GPSHost:I').trim().split('\n').map((l) => new RegExp(`: ${n} (\\d+)`).exec(l)?.[1]).filter(Boolean).at(-1)
 
 sh('settings put global hide_error_dialogs 1'); { const e = ui().find((x) => x.id === 'android:id/aerr_wait'); if (e) sh(`input tap ${e.x} ${e.y}`) }
-adb('reverse', `tcp:${Q}`, `tcp:${Q}`); sh('pm grant app.gps android.permission.POST_NOTIFICATIONS'); sh('appwidget grantbind --package app.gps.host --user 0'); sh('cmd uimode night no'); adb('logcat', '-c')
+adb('reverse', `tcp:${Q}`, `tcp:${Q}`); sh('pm grant ' + APP + ' android.permission.POST_NOTIFICATIONS'); sh('appwidget grantbind --package app.gps.host --user 0'); sh('cmd uimode night no'); adb('logcat', '-c')
 console.log('기기', sh('getprop ro.build.version.release').trim(), sh('dumpsys webviewupdate').match(/Current WebView package[^\n]*/)?.[0])
 const [dev] = await _android.devices(); let p
 
 await part('주소와 로그인', async () => {
-  sh('am start -n app.gps/.SetupActivity'); await tap((e) => e.id.endsWith('/url')); sh(`input text ${U}`); shot('주소'); await tap((e) => e.id.endsWith('/save'))
-  p = await (await dev.webView({ pkg: 'app.gps' }, { timeout: 30000 })).page(); p.setDefaultTimeout(15000); await p.emulateMedia({ colorScheme: null }); p.on('pageerror', (e) => { bad++; console.log('페이지 오류', e.stack.slice(0, 500)) })
+  sh('am start -n ' + APP + '/app.gps.SetupActivity'); await tap((e) => e.id.endsWith('/url')); sh(`input text ${U}`); shot('주소'); await tap((e) => e.id.endsWith('/save'))
+  p = await (await dev.webView({ pkg: APP }, { timeout: 30000 })).page(); p.setDefaultTimeout(15000); await p.emulateMedia({ colorScheme: null }); p.on('pageerror', (e) => { bad++; console.log('페이지 오류', e.stack.slice(0, 500)) })
   await p.waitForSelector('input[type=password]'); shot('로그인'); await p.fill('input[name=login]', 'gps'); await p.fill('input[type=password]', pw); await p.press('input[type=password]', 'Enter'); await p.waitForSelector('.home'); await W(2500); ok('주소를 적고 로그인한다', true); shot('홈')
 })
 const go = async (h) => { await p.evaluate((h) => { location.hash = h }, h); await W(1200) }, wide = () => p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)
@@ -56,7 +56,7 @@ await part('테마 색', async () => {
   // 화면에서 그 색에 가까운 점을 센다. screencap은 머리 16바이트 뒤로 RGBA를 준다
   const dots = (...hex) => { const b = execFileSync('adb', ['exec-out', 'screencap'], { maxBuffer: 1 << 28 }), c = hex.map((h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16))), n = hex.map(() => 0); for (let i = 16; i + 3 < b.length; i += 4) for (let k = 0; k < c.length; k++) if (Math.abs(b[i] - c[k][0]) < 5 && Math.abs(b[i + 1] - c[k][1]) < 5 && Math.abs(b[i + 2] - c[k][2]) < 5) n[k]++; return n }
   const { tones } = await import('file://' + encodeURI(A + '/shared/theme.js')), [day, night] = tones('#7a4a9a').accent, old = ['#386f3b', '#9cc68f']
-  const sets = [['목록', 'Today:185x220,Gps:380x220,Progress:185x200,Add:380x70'], ['달력', 'Cal:380x300,Week:380x130,Progress:380x200']], set = async (c) => { sh('am start -n app.gps/.MainActivity'); await W(1500); await p.evaluate((c) => fetch('/api/sync', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ since: 0, changes: [{ id: 'theme', set: { type: 'page', sync: true, accent: c } }] }) }), c); await W(1000) }
+  const sets = [['목록', 'Today:185x220,Gps:380x220,Progress:185x200,Add:380x70'], ['달력', 'Cal:380x300,Week:380x130,Progress:380x200']], set = async (c) => { sh('am start -n ' + APP + '/app.gps.MainActivity'); await W(1500); await p.evaluate((c) => fetch('/api/sync', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ since: 0, changes: [{ id: 'theme', set: { type: 'page', sync: true, accent: c } }] }) }), c); await W(1000) }
   const look = async (mode, accent, gone) => { sh(`cmd uimode night ${mode}`); await W(2000); for (const [n, s] of sets) { show(s); let d; const good = await until(() => { d = dots(accent, gone); return d[0] > 300 && d[1] < 30 }, 8); ok(`${n} 위젯의 강조가 ${accent} 하나다`, good, d); shot(`테마-${n}-${accent.slice(1)}`) } }
   await look('no', old[0], day); await set('#7a4a9a'); await look('no', day, old[0]); await look('yes', night, old[1])
   show('Add:380x70'); await W(2500); await tap((e) => e.id.endsWith('/a_plan')); await find((e) => e.id.endsWith('/text')); await W(800); ok('빠른 추가 창도 같은 색이다', dots(night, old[1])[0] > 300, dots(night, old[1])); shot('테마-빠른추가'); sh('input keyevent KEYCODE_BACK'); sh('input keyevent KEYCODE_BACK')
@@ -67,8 +67,19 @@ await part('페이지 위젯', async () => {
   const box = (t) => ui().find((e) => e.desc.startsWith(t + ', 완료'))?.desc
   ok('고정한 페이지가 보인다', box('우유') === '우유, 완료', ui().map((e) => e.desc)); await tap((e) => e.desc === '우유, 완료'); ok('페이지 위젯에서 체크하면 서버에 들어간다', await until(() => get('pg').blocks[0].props.checked)); await W(2500); ok('체크가 그대로 보인다', box('우유') === '우유, 완료 취소', box('우유'))
   cut = /^\/api\/widget\/page\//; await tap((e) => e.desc === '달걀, 완료'); ok('페이지를 다시 못 받아도 체크는 서버에 들어간다', await until(() => get('pg').blocks[1].props.checked)); await W(5000); shot('페이지 위젯 끊김'); ok('페이지를 다시 못 받아도 체크가 남는다', box('달걀') === '달걀, 완료 취소', box('달걀'))
-  cut = null; seen.length = 0; sh('am start -n app.gps/.MainActivity'); await W(2500); sh('am start -n app.gps.host/.HostActivity'); ok('이어지면 페이지를 다시 받는다', await until(() => seen.some((u) => u.startsWith('/api/widget/page/'))), seen); await W(2000); ok('다시 받은 뒤에도 서버 값과 맞는다', box('달걀') === '달걀, 완료 취소', box('달걀')); shot('페이지 위젯 이어짐')
+  cut = null; seen.length = 0; sh('am start -n ' + APP + '/app.gps.MainActivity'); await W(2500); sh('am start -n app.gps.host/.HostActivity'); ok('이어지면 페이지를 다시 받는다', await until(() => seen.some((u) => u.startsWith('/api/widget/page/'))), seen); await W(2000); ok('다시 받은 뒤에도 서버 값과 맞는다', box('달걀') === '달걀, 완료 취소', box('달걀')); shot('페이지 위젯 이어짐')
 })
-await part('어두운 화면', async () => { sh('am start -n app.gps/.MainActivity'); await W(1500); const lum = () => p.evaluate(() => { const c = document.createElement('canvas').getContext('2d'); c.fillStyle = getComputedStyle(document.body).backgroundColor; c.fillRect(0, 0, 1, 1); return c.getImageData(0, 0, 1, 1).data[0] }); ok('밝은 바탕', await lum() > 200, await lum()); sh('cmd uimode night yes'); await W(2500); ok('켜 둔 채 기기를 어둡게 하면 따라 바뀐다', await lum() < 60, await lum()); for (const [h, n] of [['', '홈'], ['bd', '보드'], ['pg', '장보기']]) { await go(h); ok(`어두운 ${n}: 옆으로 넘치지 않는다`, await wide()); shot('어둡게-' + n) } })
-const crash = adb('logcat', '-d').split('\n').filter((l) => /FATAL EXCEPTION|ANR in app\.gps|GPS *: widget/.test(l)); ok('앱이 멈춘 기록이 없다', !crash.length, crash)
+await part('어두운 화면', async () => { sh('am start -n ' + APP + '/app.gps.MainActivity'); await W(1500); const lum = () => p.evaluate(() => { const c = document.createElement('canvas').getContext('2d'); c.fillStyle = getComputedStyle(document.body).backgroundColor; c.fillRect(0, 0, 1, 1); return c.getImageData(0, 0, 1, 1).data[0] }); ok('밝은 바탕', await lum() > 200, await lum()); sh('cmd uimode night yes'); await W(2500); ok('켜 둔 채 기기를 어둡게 하면 따라 바뀐다', await lum() < 60, await lum()); for (const [h, n] of [['', '홈'], ['bd', '보드'], ['pg', '장보기']]) { await go(h); ok(`어두운 ${n}: 옆으로 넘치지 않는다`, await wide()); shot('어둡게-' + n) } })
+await part('정확한 알림 권한', async () => {
+  const at = new Date(Date.now() + 864e5).toISOString().slice(0, 10)
+  // 서버를 거쳐 넣어야 위젯 데이터에 바로 실린다
+  await p.evaluate((c) => fetch('/api/sync', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ since: 0, changes: c }) }), [{ id: 'rm', set: { type: 'page', title: '알림 글', blocks: [{ id: 'a1', type: 'paragraph', content: [{ type: 'date', props: { s: at, r: 0 } }], children: [] }] } }])
+  sh('am start -n app.gps.host/.HostActivity'); ok('권한이 없어도 알림을 예약한다', await until(() => sh('dumpsys alarm').includes('app.gps.ReminderReceiver'))); sh('am start -n ' + APP + '/app.gps.MainActivity'); await find((e) => e.text === '설정 열기'); shot('정확한 알림'); await tap((e) => e.text === '괜찮아요')
+  sh('am start -n app.gps.host/.HostActivity'); await W(1000); sh('am start -n ' + APP + '/app.gps.MainActivity'); await W(3000); ok('한 번만 묻는다', !ui().some((e) => e.text === '설정 열기'))
+})
+if (existsSync('/tmp/preset.apk')) await part('주소를 넣어 빌드한 앱', async () => {
+  sh('pm clear ' + APP); adb('install', '-r', '/tmp/preset.apk'); sh('am start -n ' + APP + '/app.gps.MainActivity')
+  await find((e) => /비밀번호/.test(e.text + e.desc), 25); shot('주소 없이 시작'); ok('주소를 묻지 않고 바로 로그인 화면이 열린다', !ui().some((e) => e.id.endsWith('/url')))
+})
+const crash = adb('logcat', '-d').split('\n').filter((l) => /FATAL EXCEPTION|ANR in (app\.gps|io\.github\.wndgur2)|GPS *: widget/.test(l)); ok('앱이 멈춘 기록이 없다', !crash.length, crash)
 s.kill(); console.log(bad ? `실패 ${bad}` : '모두 통과'); process.exit(bad ? 1 : 0)

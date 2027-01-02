@@ -50,6 +50,8 @@ export function create(p) { const x = make(p); batch(() => put(x)); return x }
 const drafts = new Set(), dropped = new Set()
 export const draft = (p) => { const x = create(p); drafts.add(x.id); return x }
 export const unused = (id) => { const x = drafts.has(id) && peek(id); return !!x && !x.title.trim() && !x.cover && !x.icon && !x.date && !x.days.length && !x.fav && !x.pub && !x.comments?.length && !x.links.length && !Object.keys(x.props ?? {}).length && !related(id).length && !tree().get(id)?.length && x.blocks.every((b) => b.type === 'paragraph' && !b.children?.length && !text(b).trim()) }
+// 직접 삭제하는 항목은 비어 있어도 휴지통으로 보낸다
+export const notDraft = (id) => drafts.delete(id)
 export const wasDraft = (id) => dropped.has(id)
 export const discard = (id) => { drafts.delete(id); dropped.add(id); remove([id]); destroy([id]) }
 export function update(id, p) { const x = map.get(id) ?? (id === 'gps' ? GPS : null); if (x) batch(() => put({ ...x, ...p, updatedAt: Date.now() })) }

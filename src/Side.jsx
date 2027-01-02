@@ -1,5 +1,5 @@
 import { createSignal, createMemo, For, Show } from 'solid-js'
-import { items, tree, find, peek, name, josa, create, draft, update, remove, restore, copyOf, related, status, ctx, ops, trashed, rawOf, destroy } from './store'
+import { items, tree, find, peek, name, josa, create, draft, notDraft, update, remove, restore, copyOf, related, status, ctx, ops, trashed, rawOf, destroy } from './store'
 import { I, ic, IconBtn, Mark, Cover, menu, askText, copyText, say, pickPage, pickIcon, confirm } from './ui'
 
 const saved = (k) => { const [s, set] = createSignal(new Set(JSON.parse(localStorage[k] ?? '[]'))); return [(i) => s().has(i), (i, v) => { const n = new Set(s()); (v ?? !n.has(i)) ? n.add(i) : n.delete(i); set(n); localStorage[k] = JSON.stringify([...n]) }] }
@@ -7,6 +7,7 @@ const [isOpen, flip] = saved('tree')
 export const url = (id) => location.origin + '/#' + id
 // 목표를 지우면 그 목표에만 딸린 계획, 시스템, 고민도 함께 지운다
 export function drop(i, go) {
+  notDraft(i)
   const x = peek(i), own = x.type === 'goal' ? related(i).filter((y) => peek(y).type !== 'goal' && related(y, 'goal').length === 1) : [], kids = ops.family(i, ctx).length + own.length
   if (go && location.hash.slice(1).split('/')[0] === i) go(x.parent && peek(x.parent) ? x.parent : x.type !== 'goal' && ops.isGps(x) ? related(i, 'goal')[0] ?? 'gps' : ''); remove([i, ...own])
   say(kids ? `${josa(name(x), '과', '와')} 딸린 항목 ${kids}개를 휴지통으로 보냈어요` : `${josa(name(x), '을', '를')} 휴지통으로 보냈어요`, () => { restore([i, ...own]); go?.(i) })

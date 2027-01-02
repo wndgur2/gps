@@ -4,6 +4,16 @@ import QuickLook
 import SwiftUI
 import WebKit
 
+#if os(iOS)
+/// 웹 앱은 서비스 워커가 화면을 저장해 둬서 끊겨도 열린다. 아이폰은 Info.plist의 WKAppBoundDomains에 적힌 주소에서만 서비스 워커를 허용하는데,
+/// 서버 주소는 앱에서 정하므로 WebKit이 그 값을 물을 때 지금 주소로 답한다. WebKit은 앱이 켜진 뒤 한 번만 묻는다.
+private final class BoundBundle: Bundle, @unchecked Sendable {
+    nonisolated(unsafe) static var server: String?
+    static func bind(_ s: String) { server = s; object_setClass(Bundle.main, BoundBundle.self) }
+    override func object(forInfoDictionaryKey key: String) -> Any? { key == "WKAppBoundDomains" ? Self.server.map { [$0] } : super.object(forInfoDictionaryKey: key) }
+}
+#endif
+
 /// 웹 앱을 담는 화면. 로그인 쿠키를 위젯과 나누고, 바깥 주소는 브라우저로 보낸다.
 @MainActor final class WebHost: NSObject {
     let view: WKWebView
@@ -19,6 +29,9 @@ import WebKit
     init(model: AppModel) {
         self.model = model
         let c = WKWebViewConfiguration()
+        #if os(iOS)
+        if let s = Store.shared.session?.server { BoundBundle.bind(s); c.limitsNavigationsToAppBoundDomains = true }
+        #endif
         // 웹이 서버에 저장을 마치면 GPSApple.refresh()를 불러 위젯을 새로 그리게 한다
         c.userContentController.addUserScript(WKUserScript(source: "window.GPSApple={refresh:()=>webkit.messageHandlers.gps.postMessage('refresh')}", injectionTime: .atDocumentStart, forMainFrameOnly: true))
         view = WKWebView(frame: .zero, configuration: c)
@@ -37,6 +50,9 @@ import WebKit
     private func page(_ path: String) -> URL? { (Store.shared.session?.server).flatMap { URL(string: $0 + path) } }
     func start(_ hash: String = "") {
         guard let u = page("/" + (hash.isEmpty ? "" : "#" + hash)) else { return }
+        #if os(iOS)
+        if BoundBundle.server != Store.shared.session?.server { ready = false; model?.failure = "서버 주소를 바꿨어요. 앱을 완전히 닫았다가 다시 열어 주세요."; return }
+        #endif
         ready = false; if model?.failure != nil { model?.failure = nil }; view.load(URLRequest(url: u))
     }
     func reload() { if ready { view.reload() } else { start() } }

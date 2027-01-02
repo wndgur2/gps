@@ -66,7 +66,7 @@ function App() {
   createEffect(() => { document.title = x() ? name(x()) : FIXED[id()] ?? 'GPS' }); if (['search', 'new'].includes(first.id)) show(first.id, { sub: first.sub })
   const Bar = (p) => { const y = () => find(p.id) ?? {}, n = () => (y().comments ?? []).filter((c) => !c.to && !c.done).length, star = () => update(p.id, { fav: y().fav ? null : Date.now() }); return <><span class="sp" /><Show when={n()}><button class="btn" onClick={() => p.pane('comments')}><I d={ic.say} />{n()}</button></Show><Show when={p.id !== 'gps'}><IconBtn label={y().fav ? '즐겨찾기에서 빼기' : '즐겨찾기'} class={y().fav ? 'on' : ''} d={ic.star} onClick={star} /></Show><IconBtn label="페이지 메뉴" d={ic.more} onClick={(e) => pageMenu(e.currentTarget, p.id, p.go, { pane: p.pane })} /></> }
   const Path = (p) => <div class="crumbs"><For each={pathOf(p.id).length ? pathOf(p.id) : isGps(find(p.id)) && find(p.id).type !== 'goal' ? related(p.id, 'goal') : []}>{(g) => <><button class="btn" onClick={() => go(g)}><Mark x={find(g)} /><span>{name(find(g))}</span></button></>}</For></div>
-  const TABS = [['', '목표', ic.grid], ['gps', 'GPS', ic.db], ['search', '검색', ic.search, () => setFinding(true)], ['graph', '그래프', ic.graph], ['menu', '메뉴', ic.menu, () => setDrawer(!drawer())]]
+  const TABS = [['', '목표', ic.grid], ['gps', 'GPS', ic.db], ['search', '검색', ic.search, () => setFinding(true)], ['new', '새로 만들기', ic.plus, (e) => addMenu(e.currentTarget)], ['menu', '메뉴', ic.menu, () => setDrawer(!drawer())]]
   return <div class="app" classList={{ noside: wide(), drawer: drawer() }}><Show when={drawer()}><div class="shade" onClick={() => setDrawer(false)} /></Show>
     <Side cur={id} go={go} search={() => setFinding(true)} addGoal={add} addMenu={addMenu} settings={settings} mac={mac} />
     <main ref={main}><Switch>
@@ -79,7 +79,7 @@ function App() {
       <Match when={true}><div class="page home"><header><Show when={wide()}><IconBtn label="메뉴 펴기" d={ic.menu} onClick={foldSide} /></Show><h1 class="ds-h1">모든 목표</h1><button class="ds-btn ds-btn--primary" onClick={add}><I d={ic.plus} />새 목표</button></header><Show when={items().some((y) => y.sample)}><p class="note">지금 보이는 내용은 예시예요. 고치거나 지워도 괜찮아요.</p></Show>
         <div class="cards"><For each={goals()}>{(i) => { const g = use(i), o = createMemo(() => opening(g().blocks)[0]), n = createMemo(() => related(i, 'plan').find((y) => find(y)?.status !== 'done')); return <button class="card" onClick={() => go(i)}><Cover g={g()} class="photo" now /><b>{name(g())}</b><Show when={o()}><span class="w">{text(o())}</span></Show><Show when={n()}><span class="n"><Mark x={find(n())} />{name(find(n()))}</span></Show></button> }}</For></div></div></Match></Switch></main>
     <Show when={near() && find(near().id)}><Show when={near()} keyed>{(n) => <><Show when={n.how === 'center'}><div class="veil" onClick={() => setNear(null)} /></Show><aside class={'peek ' + n.how} aria-label={name(peek(n.id))}><header class="bar"><IconBtn label="닫기" d={ic.x} onClick={() => setNear(null)} /><IconBtn label="전체 화면으로 열기" d={ic.open} onClick={() => go(n.id, 'doc')} /><Bar id={n.id} go={go} pane={setPane2} /></header><Page id={n.id} go={go} show={pane2()} pane={setPane2} /></aside></>}</Show></Show>
-    <nav class="tabs" aria-label="아래 메뉴"><For each={TABS}>{([k, t, d, f]) => <button aria-current={id() === k && !drawer() ? 'page' : undefined} aria-expanded={k === 'menu' ? drawer() : undefined} onClick={() => f ? f() : go(k)}><I d={d} />{t}</button>}</For></nav>
+    <nav class="tabs" aria-label="아래 메뉴"><For each={TABS}>{([k, t, d, f]) => <button aria-current={id() === k && !drawer() ? 'page' : undefined} aria-expanded={k === 'menu' ? drawer() : undefined} onClick={(e) => f ? f(e) : go(k)}><I d={d} />{t}</button>}</For></nav>
     <Show when={finding()}><Find go={go} close={() => setFinding(false)} /></Show><Show when={status() === 'out'}><div class="again"><Login again /></div></Show>
     <dialog class="ds-dialog" ref={bye} closedby="any"><h2>로그아웃할까요?</h2><p>이 기기에서만 지워지고, 서버의 내용은 그대로 있어요.</p><div class="ds-dialog-actions"><button class="ds-btn" onClick={() => bye.close()}>닫기</button><button class="ds-btn ds-btn--primary" onClick={() => { bye.close(); logout().catch((e) => say(e.message)) }}>로그아웃</button></div></dialog><Pops /><Confirm /><Toasts /></div>
 }
@@ -95,6 +95,9 @@ if (!window.GPSAndroid) setInterval(ring, 20000)
 let busy = false; onState(() => { const s = getState(); if (s === 'busy') busy = true; else if (s === 'ok' && busy) { busy = false; (window.GPSAndroid ?? window.GPSApple)?.refresh?.() } })
 if (localStorage.theme) document.documentElement.dataset.theme = localStorage.theme
 if (coarse) document.documentElement.classList.add('touch')
+// 화면 키보드가 올라온 동안은 아래 메뉴를 숨긴다. 화면 높이가 눈에 띄게 줄면 올라온 것으로 본다.
+const vv = window.visualViewport; let tall = 0, across = 0
+if (coarse && vv) { const fit = () => { if (vv.scale > 1.01) return; if (vv.width !== across) { across = vv.width; tall = 0 } tall = Math.max(tall, vv.height); document.documentElement.classList.toggle('kb', tall - vv.height > 150) }; fit(); vv.addEventListener('resize', fit) }
 // 편집기는 첫 화면을 그린 뒤 미리 불러 둔다
 const warm = () => import('./Doc').then((m) => setDoc(() => m.default))
 load().then((how) => { render(() => <Root how={how} />, document.getElementById('root')); requestAnimationFrame(() => setTimeout(warm)) })

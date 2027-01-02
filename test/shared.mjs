@@ -5,6 +5,7 @@ import { evaluate } from '../shared/formula.js'
 import { query, grouped, defaults, nextUid, GPS, HOME, SECTIONS, section, blockViews } from '../shared/data.js'
 import { become, duplicate, untrash, addRow, fromTable } from '../shared/ops.js'
 import { csv, parseCsv } from '../shared/blocks.js'
+import { tones, contrast, hexOf } from '../shared/theme.js'
 let n = 0; const ok = (t, f) => { f(); n++; console.log('통과', t) }
 const run = (text, styles = {}) => ({ type: 'text', text, styles }), B = (type, content, props, children = []) => ({ id: 'b', type, ...(props && { props }), content: typeof content === 'string' ? [run(content)] : content, children })
 const bare = (l) => l.map(({ id, children, ...b }) => ({ ...b, children: bare(children ?? []) })), same = (b) => assert.deepEqual(bare(fromMd(toMd(b, () => '[공지] 제목'))), bare(b))
@@ -29,6 +30,11 @@ ok('함께 지워진 것 중 하나만 되살려도 그 아래가 따라온다',
 ok('템플릿의 상태를 따르고, 없으면 유형에 맞춘다', () => { const g = { id: 'gps', type: 'db', schema: [] }, t = mk([{ id: 't', type: 'plan', tpl: true, status: 'paused' }]), st = (o) => addRow(g, t, o)[0].set.status; assert.equal(st({ tpl: 't' }), 'paused'); assert.equal(st({ tpl: 't', set: { status: 'done' } }), 'done'); assert.equal(st({ tpl: 't', set: { type: 'goal' } }), 'doing'); assert.equal(st({ set: { type: 'goal' } }), 'doing'); assert.equal(st({}), 'todo') })
 ok('표 읽기: 전화번호의 0, 시각, 없는 날짜를 지킨다', () => { const r = fromTable('t', [['이름', '전화', '금액', '날', '시각', '틀린 날'], ['a', '01012345678', '1,200', '2027. 1. 5.', '2027-01-02 09:30', '2027-13-45']], c); assert.deepEqual(r[0].set.schema.map((p) => p.type), ['text', 'number', 'date', 'date', 'text']); assert.deepEqual(r[1].set.props, { p1: '01012345678', p2: 1200, p3: { s: '2027-01-05' }, p4: { s: '2027-01-02T09:30' }, p5: '2027-13-45' }) })
 ok('내보낸 CSV를 다시 읽으면 그대로다', () => { const r = [['=1+1', '-5', '+82', '@x', "'=1", "''-x", "'글", '가,"나"\n다']]; assert.deepEqual(parseCsv(csv(r)), r) })
+ok('테마 색: 어떤 색을 골라도 버튼과 글자가 배경과 구분된다', () => {
+  const v = ['00', '55', 'aa', 'ff'], pass = (a, b, n, h) => assert.ok(contrast(a, b) >= n, `${h}: ${a} ${b} ${contrast(a, b)}`)
+  for (const r of v) for (const g of v) for (const b of v) { const h = '#' + r + g + b, t = tones(h); for (const i of [0, 1]) { pass(t.accent[i], t['on-accent'][i], 4.5, h); pass(t['accent-hover'][i], t['on-accent'][i], 4.5, h); pass(t.accent[i], ['#fcfaf6', '#171511'][i], 2.99, h); pass(t['accent-ink'][i], t['accent-soft'][i], 4.5, h) } }
+  assert.equal(tones('#2f66a8').accent[0], '#2f66a8'); assert.deepEqual(['ABC', ' #2F66A8 ', '파랑', '#12345'].map(hexOf), ['#aabbcc', '#2f66a8', null, null])
+})
 ok('모아 보기: 오늘은 날짜가 오늘이거나 오늘 요일에 반복하는 것, 다가오는 계획은 내일부터', () => {
   const at = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }, w = new Date().getDay(), X = (id, type, o) => ({ id, type, title: id, status: 'todo', date: null, ...o })
   const c = mk([X('오늘', 'plan', { date: at(0) }), X('내일', 'plan', { date: at(1) }), X('지난 것', 'plan', { date: at(-1) }), X('오늘 반복', 'system', { status: 'doing', days: [w] }), X('쉬는 반복', 'system', { status: 'paused', days: [w] }), X('내일 반복', 'system', { status: 'doing', days: [(w + 1) % 7] })]); c.rows = () => c.every()

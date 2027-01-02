@@ -1,13 +1,13 @@
 import { _android } from 'playwright-core'; import { spawn, execFileSync } from 'node:child_process'; import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { join } from 'node:path'; import http from 'node:http'
 // 안드로이드 에뮬레이터에서 앱과 위젯을 확인한다. 디버그 APK 두 개(app, host)를 먼저 깔아 둔다.
 const A = join(import.meta.dirname, '..'), d = mkdtempSync(join(tmpdir(), 'gps-emu-')); process.env.DATA_DIR = d; const P = 18105, Q = 18106, U = `http://localhost:${Q}`, SHOT = process.env.SHOTS ?? '/tmp/emu'; mkdirSync(SHOT, { recursive: true })
-const imp = (f) => import('file://' + encodeURI(A + '/server/' + f)), { setPassword } = await imp('auth.js'), dbm = await imp('db.js'), get = (id) => dbm.since(0).find((x) => x.id === id), named = (t) => dbm.since(0).find((x) => x.title === t)
-const pw = 'emu' + Math.random().toString(36).slice(2); setPassword(pw)
+const imp = (f) => import('file://' + encodeURI(A + '/server/' + f)), { setPassword } = await imp('auth.js'), dbm = await imp('db.js'), mine = (f) => dbm.as('owner', f), get = (id) => mine(() => dbm.since(0)).find((x) => x.id === id), named = (t) => mine(() => dbm.since(0)).find((x) => x.title === t)
+const pw = 'emu' + Math.random().toString(36).slice(2); await setPassword(pw)
 const today = dbm.today()
-dbm.save([{ id: 'eg', set: { type: 'goal', title: '한강 완주', status: 'doing' } }, { id: 'ep', set: { type: 'plan', title: '신발 사기', date: today, links: ['eg'] } }, { id: 'eq', set: { type: 'plan', title: '코스 보기', date: today, links: ['eg'] } },
+mine(() => dbm.save([{ id: 'eg', set: { type: 'goal', title: '한강 완주', status: 'doing' } }, { id: 'ep', set: { type: 'plan', title: '신발 사기', date: today, links: ['eg'] } }, { id: 'eq', set: { type: 'plan', title: '코스 보기', date: today, links: ['eg'] } },
   { id: 'pg', set: { type: 'page', title: '장보기', fav: 1, blocks: [{ id: 'b1', type: 'checkListItem', props: { checked: false }, content: [{ type: 'text', text: '우유', styles: {} }], children: [] }, { id: 'b2', type: 'checkListItem', props: { checked: false }, content: [{ type: 'text', text: '달걀', styles: {} }], children: [] }] } },
   { id: 'bd', set: { type: 'db', title: '빈 보드', schema: [{ id: 's', name: '분류', type: 'text' }, { id: 'n', name: '금액', type: 'number', format: 'won' }], views: [{ id: 'v1', name: '보드', kind: 'board', group: 's' }, { id: 'v2', name: '금액별', kind: 'board', group: 'n', hide: ['₩1,000'] }] } },
-  { id: 'md', set: { type: 'page', title: '굵은 글', blocks: [{ id: 'm1', type: 'paragraph', content: [{ type: 'text', text: '“목표”', styles: { bold: true } }, { type: 'text', text: '를 정해요', styles: {} }], children: [] }] } }], 'app')
+  { id: 'md', set: { type: 'page', title: '굵은 글', blocks: [{ id: 'm1', type: 'paragraph', content: [{ type: 'text', text: '“목표”', styles: { bold: true } }, { type: 'text', text: '를 정해요', styles: {} }], children: [] }] } }], 'app'))
 const s = spawn('node', ['server/index.js'], { cwd: A, env: { ...process.env, PORT: P, ORIGINS: U, NODE_NO_WARNINGS: '1' }, stdio: 'inherit' })
 let cut = null; const seen = [] // cut에 맞는 요청은 끊는다
 http.createServer((q, r) => { if (cut?.test(q.url)) return q.socket.destroy(); seen.push(q.url); const u = http.request({ port: P, path: q.url, method: q.method, headers: q.headers }, (x) => { r.writeHead(x.statusCode, x.headers); x.pipe(r) }); u.on('error', () => r.destroy()); r.on('close', () => u.destroy()); q.pipe(u) }).listen(Q)
@@ -28,7 +28,7 @@ const [dev] = await _android.devices(); let p
 await part('주소와 로그인', async () => {
   sh('am start -n app.gps/.SetupActivity'); await tap((e) => e.id.endsWith('/url')); sh(`input text ${U}`); shot('주소'); await tap((e) => e.id.endsWith('/save'))
   p = await (await dev.webView({ pkg: 'app.gps' }, { timeout: 30000 })).page(); p.setDefaultTimeout(15000); await p.emulateMedia({ colorScheme: null }); p.on('pageerror', (e) => { bad++; console.log('페이지 오류', e.stack.slice(0, 500)) })
-  await p.waitForSelector('input[type=password]'); shot('로그인'); await p.fill('input[type=password]', pw); await p.press('input[type=password]', 'Enter'); await p.waitForSelector('.home'); await W(2500); ok('주소를 적고 로그인한다', true); shot('홈')
+  await p.waitForSelector('input[type=password]'); shot('로그인'); await p.fill('input[name=login]', 'gps'); await p.fill('input[type=password]', pw); await p.press('input[type=password]', 'Enter'); await p.waitForSelector('.home'); await W(2500); ok('주소를 적고 로그인한다', true); shot('홈')
 })
 const go = async (h) => { await p.evaluate((h) => { location.hash = h }, h); await W(1200) }, wide = () => p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)
 await part('화면', async () => {

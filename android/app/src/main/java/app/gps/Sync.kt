@@ -44,7 +44,7 @@ object Sync {
     }
 
     private fun run(c: Context): Boolean {
-        val ok = try { flush(c); fetch(c); true } catch (_: Net.SignedOut) { Store.signedOut = true; Widgets.updateAll(c); true } catch (_: IOException) { false }
+        val ok = try { try { flush(c); fetch(c) } catch (_: Net.OtherUser) { Reminders.clear(c); Store.forget(); Widgets.updateAll(c, force = true); fetch(c) }; true } catch (_: Net.SignedOut) { Store.signedOut = true; Widgets.updateAll(c); true } catch (_: IOException) { false }
         if (ok) last = SystemClock.elapsedRealtime()
         if (Store.hasUnsent()) retryLater(c) else c.getSystemService(JobScheduler::class.java).cancel(FLUSH)
         return ok
@@ -110,11 +110,11 @@ object Sync {
         val pages = Widgets.pinnedPages(c); val months = Widgets.viewedMonths(c); val rev = Store.rev; var changed = false
         for (id in pages) {
             if (!fresh && Store.page(id) != null && !Store.hasSentChecks(id)) continue
-            val r = try { Net.call("/api/widget/page/" + Uri.encode(id)) } catch (e: Net.SignedOut) { throw e } catch (_: IOException) { continue }
+            val r = try { Net.call("/api/widget/page/" + Uri.encode(id)) } catch (e: Net.SignedOut) { throw e } catch (e: Net.OtherUser) { throw e } catch (_: IOException) { continue }
             if (r.code == 200) { Store.savePage(id, r.text); Store.dropSentChecks(id); changed = true } else if (r.code == 404) { Store.savePage(id, """{"gone":true}"""); Store.dropSentChecks(id); changed = true }
         }
         for (m in months) if (m != YearMonth.now().toString() && Store.month(m)?.optLong("rev") != rev) {
-            val r = try { Net.call("/api/widget?on=$m-01") } catch (e: Net.SignedOut) { throw e } catch (_: IOException) { continue }
+            val r = try { Net.call("/api/widget?on=$m-01") } catch (e: Net.SignedOut) { throw e } catch (e: Net.OtherUser) { throw e } catch (_: IOException) { continue }
             if (r.code == 200) { Store.saveMonth(m, rev, JSONObject(r.text).optJSONObject("days") ?: JSONObject()); changed = true }
         }
         if (fresh) Store.prune(pages, months)

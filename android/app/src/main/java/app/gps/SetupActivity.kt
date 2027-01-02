@@ -17,6 +17,7 @@ class SetupActivity : Activity() {
             val o = Store.origin(url.text.toString())
             if (o == null) msg.text = "https://로 시작하는 주소를 적어 주세요"
             else {
+                if (o != Store.server) Reminders.clear(this)
                 Store.setServer(o); Widgets.updateAll(this, force = true)
                 startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)); finish()
             }

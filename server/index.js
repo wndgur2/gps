@@ -5,6 +5,7 @@ import { requireBearerAuth } from '@modelcontextprotocol/sdk/server/auth/middlew
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js'
 import { save, since, getRev, onRev, backup, tend, sweep, raw, history, as, enter, everyone, awake, filesDir } from './db.js'
 import { backupAccounts, OWNER } from './accounts.js'
+import { privacy } from './privacy.js'
 import { widget, widgetPage, quick, unfurl, pub, fileHead, keepFile } from './web.js'
 import { provider, approve, ask, signedIn, signIn, signOut, checkPassword, join, canJoin, account, change, unlink, tidy, forgot, reset, resetPage, close } from './auth.js'
 import { social, providers } from './social.js'
@@ -15,6 +16,7 @@ const PORT = +(process.env.PORT || 8089), ORIGINS = (process.env.ORIGINS || `htt
 const app = express(); app.disable('x-powered-by'); app.set('trust proxy', 1)
 app.use((req, res, next) => { res.set({ 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'same-origin', 'Content-Security-Policy': "default-src 'self'; img-src 'self' data: blob: https:; media-src 'self' https:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; frame-src 'self' https:; frame-ancestors 'none'; object-src 'none'; base-uri 'none'" }); if (req.secure) res.set('Strict-Transport-Security', 'max-age=31536000'); next() })
 app.get('/healthz', (q, r) => r.json({ ok: true }))
+app.get('/privacy', privacy)
 
 // 주소마다 OAuth 안내를 따로 준다
 const sites = new Map(ORIGINS.map((o) => { const url = new URL('/mcp', o); return [o.host, { origin: o, router: mcpAuthRouter({ provider, issuerUrl: o, resourceServerUrl: url, resourceName: 'GPS', scopesSupported: ['gps'] }), bearer: requireBearerAuth({ verifier: provider, resourceMetadataUrl: getOAuthProtectedResourceMetadataUrl(url) }) }] }))

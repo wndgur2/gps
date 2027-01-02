@@ -31,6 +31,7 @@ try {
   const call = async (token, name, args) => { const r = await (await fetch(U + '/mcp', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream', Authorization: 'Bearer ' + token }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }) })).json(); return JSON.parse(r.result.content[0].text) }
   await ok('원래 MCP 연결도 이어진다', async () => assert.equal((await call('old-mcp', 'list_items', {})).items[0].id, 'mine'))
 
+  await ok('개인정보 처리방침은 로그인하지 않아도 열린다', async () => { const r = await device()('/privacy'); assert.equal(r.status, 200); assert.match(await r.text(), /개인정보 처리방침/) })
   const kim = device(), kimId = await ok('이메일로 가입하면 빈 공간에서 시작한다', async () => { assert.equal((await kim('/api/join', { login: 'kim', password: 'long-enough-1' })).status, 400); assert.equal((await kim('/api/join', { login: 'kim@a.co', password: 'short' })).status, 400); const r = await kim.json('/api/join', { login: ' Kim@A.co ', password: 'long-enough-1' }); assert.deepEqual((await kim.json('/api/sync', { since: 0, changes: [], user: r.user })).items, []); assert.equal((await device()('/api/join', { login: 'kim@a.co', password: 'long-enough-2' })).status, 409); return r.user })
   const sync = (d, user, changes = []) => d.json('/api/sync', { since: 0, changes, user })
   await ok('사람마다 글, 이력, 위젯, 파일, 실시간 알림이 나뉜다', async () => {

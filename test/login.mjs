@@ -4,7 +4,10 @@ const A = join(import.meta.dirname, '..'), P = 18104, U = `http://localhost:${P}
 const s = spawn('node', ['--import', './test/fake-social.mjs', 'server/index.js'], { cwd: A, env, stdio: 'inherit' }); await new Promise((r) => setTimeout(r, 1200))
 const b = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : { channel: 'chrome' }); let bad = 0; const ok = (n, v) => { if (!v) bad++; console.log(v ? '통과' : '실패', n) }
 const shot = (p, n) => process.env.SHOTS && p.screenshot({ path: join(process.env.SHOTS, n + '.png') })
+const all = [] // 멈췄을 때 어디까지 갔는지 보여 줄 기록
 const device = async (o = {}) => { const c = await b.newContext({ viewport: { width: 1200, height: 860 }, ...o }), p = await c.newPage(); p.on('pageerror', (e) => { bad++; console.log('페이지 오류', e.message) }); p.who = '100'; p.setDefaultTimeout(6000)
+  const t0 = Date.now(), log = [], put = (x) => { log.push(`${Date.now() - t0} ${x}`); if (log.length > 25) log.shift() }, at = (r) => r.url().replace(U, '').split('?')[0]; all.push([p, log])
+  p.on('framenavigated', (f) => put('화면 ' + at(f))); p.on('request', (r) => /\/(api|auth)\//.test(r.url()) && put('요청 ' + at(r))); p.on('response', (r) => /\/(api|auth)\//.test(r.url()) && put(`응답 ${r.status()} ${at(r)}`))
   // 회사 로그인 화면 대신, 거기서 바로 승인하고 돌아온 것처럼 보낸다
   await c.route(/\/auth\/(google|kakao)(\?|$)/, async (r) => { const a = await r.fetch({ maxRedirects: 0 }), u = new URL(a.headers().location); await r.fulfill({ status: 302, headers: { ...a.headers(), location: `${u.searchParams.get('redirect_uri')}?code=${p.who}&state=${u.searchParams.get('state')}` } }) }); return p }
 const fill = async (p, login, pw) => { await p.fill('input[name=login]', login); await p.fill('input[name=password]', pw) }, title = (p, t) => p.locator('.home .gal>button', { hasText: t }).count()
@@ -46,5 +49,5 @@ try {
     if (process.env.SHOTS) { await a.click('.side >> text=설정'); await shot(a, 'apk-settings'); await a.keyboard.press('Escape'); await a.emulateMedia({ colorScheme: 'dark' }); await a.setViewportSize({ width: 390, height: 800 }); await a.click('.tabs >> text=메뉴'); await a.waitForTimeout(400); await a.click('.side >> text=설정'); await shot(a, 'apk-settings-phone') }
     const i = await device({ userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15' }); await i.goto(U); await i.waitForSelector('.or'); ok('아이폰에서는 받기가 없다', !await find(i).count()) }
   if (process.env.SHOTS) { const m = await device({ viewport: { width: 390, height: 800 }, deviceScaleFactor: 2, colorScheme: 'dark' }); await m.goto(U); await m.waitForSelector('.or'); await shot(m, 'login-phone'); await m.click('text=비밀번호를 잊었어요'); await shot(m, 'forgot-phone') }
-} catch (e) { bad++; console.error('실패', e.message) } finally { await b.close(); s.kill() }
+} catch (e) { for (const [p, log] of all.slice(-2)) console.log('마지막 기록', log.join(' | '), await p.evaluate(() => `${document.activeElement?.name ?? document.activeElement?.tagName} | ${document.body.innerText.slice(0, 300)}`).catch((x) => x.message)); bad++; console.error('실패', e.message) } finally { await b.close(); s.kill() }
 console.log(bad ? `${bad}개 실패` : '모두 통과'); process.exitCode = bad ? 1 : 0

@@ -73,6 +73,8 @@ struct Store: Sendable {
     struct Month: Codable { var rev: Int; var days: [String: [Feed.Entry]] }
     var meta: Meta? { read("meta.json") }
     var feed: Feed? { read("feed.json") }
+    /// 받아 둔 내용의 주인. 계정이 생기기 전에 받은 것은 서버의 처음 계정("owner") 것이다.
+    var owner: String? { feed.map { $0.user?.id ?? "owner" } }
     func page(_ id: String) -> PageFeed? { read(Store.pageFile(id)) }
     static func pageFile(_ id: String) -> String { "page-" + id.filter { $0.isLetter || $0.isNumber || $0 == "-" || $0 == "_" } + ".json" }
     /// 서버의 내용이 바뀌었으니 받아 둔 페이지도 다음에 그릴 때 새로 받게 한다.

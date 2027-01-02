@@ -70,6 +70,11 @@ final class LogicTests: XCTestCase {
         XCTAssertNil(try JSONDecoder().decode(Feed.self, from: Data(#"{"goals":[]}"#.utf8)).user)
     }
 
+    func testOwnerOfOldData() throws {
+        XCTAssertNil(store.owner, "받아 둔 것이 없으면 주인도 없다")
+        for (json, id) in [(#"{"goals":[]}"#, "owner"), (#"{"goals":[],"user":"u1"}"#, "u1")] { store.save("feed.json", try JSONDecoder().decode(Feed.self, from: Data(json.utf8))); XCTAssertEqual(store.owner, id) }
+    }
+
     /// 가짜 서버가 떠 있을 때만: node android/mock/server.js 8099, TEST_RUNNER_GPS_MOCK=http://localhost:8099
     func testAgainstMockServer() async throws {
         guard let base = ProcessInfo.processInfo.environment["GPS_MOCK"] else { throw XCTSkip("가짜 서버 없음") }

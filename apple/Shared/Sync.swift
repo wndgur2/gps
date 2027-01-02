@@ -30,7 +30,7 @@ struct Net: Sendable {
         var r = URLRequest(url: u)
         r.setValue("gps=" + cookie, forHTTPHeaderField: "Cookie")
         // 이 기기에서 계정이 바뀌었으면 서버가 409로 거절한다. 이전 사람의 변경이 섞이지 않는다.
-        if let user = store.feed?.user { r.setValue(user.id, forHTTPHeaderField: "X-GPS-User") }
+        if let owner = store.owner { r.setValue(owner, forHTTPHeaderField: "X-GPS-User") }
         if let etag { r.setValue(etag, forHTTPHeaderField: "If-None-Match") }
         if let body { r.httpMethod = "POST"; r.httpBody = body; r.setValue("application/json", forHTTPHeaderField: "Content-Type") }
         let (d, res) = try await Net.session.data(for: r, delegate: Stay())

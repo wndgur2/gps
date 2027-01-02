@@ -15,12 +15,13 @@ export const When = (p) => { const t = () => { const other = related(p.x.id, 'go
 
 // 페이지를 목표, 계획, 시스템, 고민으로 정하기. 정하지 않으면 페이지로 남는다. bornAt은 검색창에서 만들 때 보고 있던 목표.
 export const bornAt = new Map()
-const plainPage = (x) => x.type === 'page' && !x.tpl && !dbOf(x), nearGoal = (x) => [x.parent, bornAt.get(x.id)].find((i) => find(i)?.type === 'goal')
-const turn = (id, type, go) => { const { parent = null, links, status } = peek(id); if (type === 'goal') go(id, 'doc'); commit(ops.become(peek(id), type, ctx, bornAt.get(id))); say(`${josa(TYPES[type], '으로', '로')} 정했어요`, () => update(id, { type: 'page', parent, links, status })) }
+const plainPage = (x) => x.type === 'page' && !x.tpl && !dbOf(x), nearGoal = (x) => [x.parent ?? bornAt.get(x.id)].find((i) => find(i)?.type === 'goal')
+const turn = (id, type, go) => { const { parent = null, links, status } = peek(id); if (type === 'goal') go(id, 'doc'); commit(ops.become(peek(id), type, ctx, nearGoal(peek(id)))); say(`${josa(TYPES[type], '으로', '로')} 정했어요`, () => update(id, { type: 'page', parent, links, status })) }
+// 고르기 전에 다른 곳으로 옮겼으면 옮긴 곳의 목표만 따른다.
 // 빈 페이지를 열었을 때의 고르는 줄. 고르거나 글을 적어도 그대로 있고, 한 번 더 누르면 페이지로 돌아간다.
 function Kinds(p) {
-  const id = p.x.id, was = peek(id), g = nearGoal(was); let up = was.parent ?? null; const links = () => peek(id).links.filter((i) => i !== g || was.links.includes(i)), to = () => g && p.x.type !== 'goal' && find(g)
-  const pick = (k) => { if (peek(id).type === k) return update(id, { type: 'page', parent: peek(up) ? up : null, status: was.status, links: links() }); if (peek(id).type === 'page') up = peek(id).parent ?? null; if (k === 'goal') p.go(id, 'doc'); commit(ops.become(k === 'goal' ? { ...peek(id), links: links() } : peek(id), k, ctx, g)) }
+  const id = p.x.id, was = peek(id), [g, setG] = createSignal(nearGoal(was)); let up = was.parent ?? null; const links = () => peek(id).links.filter((i) => i !== g() || was.links.includes(i)), to = () => p.x.type !== 'goal' && find(p.x.type === 'page' ? nearGoal(p.x) : g())
+  const pick = (k) => { if (peek(id).type === k) return update(id, { type: 'page', parent: peek(up) ? up : null, status: was.status, links: links() }); if (peek(id).type === 'page') { up = peek(id).parent ?? null; setG(nearGoal(peek(id))) } if (k === 'goal') p.go(id, 'doc'); commit(ops.become(k === 'goal' ? { ...peek(id), links: links() } : peek(id), k, ctx, g())) }
   return <div class="pick"><div role="group" aria-label="종류 정하기"><For each={Object.entries(TYPES)}>{([k, t]) => <button class="btn" aria-pressed={p.x.type === k} onClick={() => pick(k)}><Mark x={{ type: k }} />{t}</button>}</For></div>
     <p><small>{p.x.type === 'page' ? to() ? `정하면 '${name(to())}'에 이어져요` : '정하지 않으면 페이지로 남아요' : to() ? `'${name(to())}'에 이어졌어요` : `한 번 더 누르면 페이지로 돌아가요`}</small><Show when={p.x.type !== 'page'}><button aria-expanded={p.open} onClick={p.flip}>{p.open ? '속성 접기' : '속성 보기'}</button></Show></p></div>
 }

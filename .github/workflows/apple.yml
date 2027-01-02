@@ -27,6 +27,8 @@ jobs:
         env: { TEST_RUNNER_GPS_MOCK: 'http://localhost:8099' }
         run: |
           set -o pipefail; xcodebuild test -project GPS.xcodeproj -scheme GPS -destination '${{ matrix.to }}' -derivedDataPath build CODE_SIGNING_ALLOWED=NO -IDEBuildingContinueBuildingAfterErrors=YES 2>&1 | tee /tmp/build.log | grep -E "error:|warning: [^M]|Test Case.*(passed|failed)|\*\* |skipped" | sort -u
+      - if: failure()
+        run: curl -s localhost:8099/mock | head -c 6000
       - if: always()
         uses: actions/upload-artifact@v5
         with: { name: 'widgets-${{ matrix.os }}', path: /tmp/gps-shots }

@@ -87,12 +87,12 @@ final class LogicTests: XCTestCase {
         store.setCookie("mock")
         ok = await sync.refresh()
         XCTAssertTrue(ok)
-        // 그림 요청 하나가 막 켠 시뮬레이터에서 멈출 수 있다. 앱처럼 다음 새로 고침에서 다시 받는다.
-        func cover() async -> Bool { for _ in 0..<3 { if Covers(store: store).image("/covers/run.jpg", 100) != nil { return true }; await sync.refresh() }; return Covers(store: store).image("/covers/run.jpg", 100) != nil }
-        XCTAssertEqual(store.state()?.goals.count, 3); var drawn = await cover(); XCTAssertTrue(drawn)
+        XCTAssertEqual(store.state()?.goals.count, 3); XCTAssertNotNil(Covers(store: store).image("/covers/run.jpg", 100))
         func plan(_ id: String) -> Item? { store.state()?.goals[0].plans.first { $0.id == id } }
 
-        await sync.push(.status("p2", "done")); XCTAssertNotNil(store.ops().first?.sent); await sync.refresh()
+        // 막 켠 시뮬레이터에서 첫 보내기가 멈추면 줄에 남는다. 앱처럼 다음에 다시 보낸다.
+        for _ in 0..<3 where store.ops().first?.sent == nil { await sync.push(.status("p2", "done")) }
+        XCTAssertNotNil(store.ops().first?.sent); await sync.refresh()
         XCTAssertTrue(store.ops().isEmpty); XCTAssertTrue(plan("p2")!.done)
 
         try await tell(#"{"down":true}"#)
@@ -117,7 +117,7 @@ final class LogicTests: XCTestCase {
         try await tell(#"{"bump":true}"#); await app.refresh(); await app.page("pg1", gap: 120); asked = try await pages(); XCTAssertEqual(asked, 2)
 
         // 그림 한 장을 놓쳤으면 내용이 그대로여도 다시 받는다
-        try FileManager.default.removeItem(at: Covers(store: store).file("/covers/run.jpg")); drawn = await cover(); XCTAssertTrue(drawn)
+        try FileManager.default.removeItem(at: Covers(store: store).file("/covers/run.jpg")); await sync.refresh(); XCTAssertNotNil(Covers(store: store).image("/covers/run.jpg", 100))
 
         // 앱과 위젯이 같은 줄을 동시에 비워도 한 번씩만, 적은 순서대로 간다
         func quicks() async throws -> Int { let (d, _) = try await URLSession.shared.data(from: URL(string: base + "/mock")!); return ((try JSONSerialization.jsonObject(with: d) as! [String: Any])["log"] as! [String]).filter { $0.contains("/api/quick") }.count }

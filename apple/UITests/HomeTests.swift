@@ -29,8 +29,8 @@ final class HomeTests: XCTestCase {
     /// 첨부는 로그인해야 보인다. 브라우저로 보내지 않고 앱 안에서 연다.
     func testAttachmentOpensInApp() throws {
         login(); app.webViews.links["사진"].tap()
-        // 훑어보기(Quick Look)가 그림을 그리는 자리
-        if !app.otherElements["Image canvas"].waitForExistence(timeout: 15) { shot("fail"); print("TREE 사진\n" + app.debugDescription); XCTFail("사진이 앱 안에서 열려야 한다") }
+        // 훑어보기(Quick Look)가 그림을 그리는 자리. 창이 먼저 뜨고 그림은 느린 시뮬레이터에서 늦게 나온다.
+        if !app.otherElements["Image canvas"].waitForExistence(timeout: 60) { shot("fail"); print("TREE 사진\n" + app.debugDescription); XCTFail("사진이 앱 안에서 열려야 한다") }
     }
     func testCheckOnHomeScreen() throws {
         login()

@@ -13,7 +13,7 @@ Goal, Plan, System을 담는 앱입니다. 이름은 글을 여는 첫 구절이
 - **가져오기와 내보내기**: 다른 앱의 문서와 표를 옮기고, 페이지를 링크로 공개
 - **오프라인**: 끊겨도 쓰고, 연결되면 기기끼리 동기화
 - **MCP**: 앱에서 하는 일을 모두 할 수 있음. 고치기 전 내용은 이력에 남음
-- **안드로이드**: 앱과 홈 화면 위젯. [android/](android/)
+- **안드로이드**: 앱과 홈 화면 위젯. 로그인 화면이나 설정에서 내려받음. [android/](android/)
 - **아이폰과 아이패드**: 앱과 위젯. [apple/](apple/)
 
 각자 자기 계정으로 쓰고, 계정마다 데이터가 나뉩니다. 함께 쓰는 기능(초대, 권한, 팀 공간)은 없습니다. 왜 이렇게 만들었는지는 [의도와 결정](docs/intent.md)에, 개발 규칙은 [CLAUDE.md](CLAUDE.md)에 있습니다.
@@ -32,6 +32,7 @@ npm run serve             # http://localhost:8089, MCP는 /mcp
 | 브라우저 검사(Chrome 필요) | `npm run check:ui` |
 | 속도 재기 | `npm run speed` |
 | 직접 배포(Docker가 있는 서버) | `GPS_HOST=<ssh 호스트> deploy/deploy.sh` |
+| 웹에서 받을 안드로이드 앱 올리기 | `GPS_HOST=<ssh 호스트> deploy/apk.sh <버전 번호> <APK 파일>` |
 | 서버에서 비밀번호 바꾸기(그 계정의 로그인과 MCP 연결은 끊김) | `docker exec -it gps-app-1 node server/password.js [이메일]` |
 | 배포된 MCP 확인 | `docker exec gps-app-1 node server/live.js https://주소` |
 

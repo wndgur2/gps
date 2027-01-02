@@ -1,6 +1,6 @@
 import { createSignal, createResource, onMount, For, Show } from 'solid-js'
 import { login, api, unsent, switchUser, stay, closeAccount } from './sync'
-import { say, confirm } from './ui'
+import { say, confirm, canApk } from './ui'
 import { logos } from '../shared/brands.js'
 
 // 소셜 로그인을 마치고 돌아오면 주소에 결과가 붙어 온다
@@ -25,7 +25,7 @@ export default function Login(p) {
       <label class="ds-field"><span class="ds-label">비밀번호{fresh() ? ' (10자 이상)' : ''}</span><input class="ds-input" type="password" name="password" autocomplete={fresh() ? 'new-password' : 'current-password'} minlength={fresh() ? 10 : undefined} required /></label>
       <Show when={err()}><p role="alert">{err()}</p></Show><button class="ds-btn ds-btn--primary" disabled={busy()} aria-busy={busy()}>{fresh() ? '가입하기' : '로그인'}</button><Show when={me()?.mail && !fresh()}><button class="ds-btn ds-btn--ghost" type="button" onClick={() => { setErr(''); setLost('') }}>비밀번호를 잊었어요</button></Show></form>
     <Show when={me()?.social.length}><div class="or">또는</div><div class="alt"><For each={me().social}>{(s) => <Social id={s.id} href={'/auth/' + s.id}>{s.name}로 계속하기</Social>}</For></div></Show>
-    <Show when={me()?.join && !p.again}><button class="ds-btn ds-btn--ghost" type="button" onClick={flip}>{fresh() ? '이미 계정이 있어요' : '처음이에요. 이메일로 가입하기'}</button></Show><a class="ds-btn ds-btn--ghost" href="/privacy" target="_blank" rel="noopener">개인정보 처리방침</a></div></Show></Show></Show>
+    <Show when={me()?.join && !p.again}><button class="ds-btn ds-btn--ghost" type="button" onClick={flip}>{fresh() ? '이미 계정이 있어요' : '처음이에요. 이메일로 가입하기'}</button></Show><Show when={me()?.apk && canApk}><a class="ds-btn ds-btn--ghost" href="/app.apk">안드로이드 앱 받기</a></Show><a class="ds-btn ds-btn--ghost" href="/privacy" target="_blank" rel="noopener">개인정보 처리방침</a></div></Show></Show></Show>
 }
 
 // 처음 보는 소셜 계정으로 들어왔을 때. 묻지 않고 가입시키면 쓰던 사람에게 빈 계정이 생긴다.

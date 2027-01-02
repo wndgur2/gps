@@ -1,0 +1,3 @@
+// 이 파일을 Local.xcconfig로 복사해 고친다. 주소의 //는 주석으로 읽히므로 /$()/로 적는다.
+DEVELOPMENT_TEAM = ABCDE12345
+GPS_SERVER = https:/$()/gps.example.com

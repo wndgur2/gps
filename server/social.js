@@ -1,12 +1,12 @@
 import { createHash } from 'node:crypto'
 import express from 'express'
-import { knows, linkTo, signIn, signedIn, hold, held, isAsk, rand, sweep, page } from './auth.js'
+import { knows, linkTo, signIn, signedIn, hold, held, isAsk, rand, sweep } from './auth.js'
 
-// 소셜 로그인. 열쇠(<이름>_ID, <이름>_SECRET)를 넣은 것만 켜진다. 번호와 이름, 이메일(네이버는 별명만)만 읽고 토큰은 저장하지 않는다.
+// 소셜 로그인. 열쇠(<이름>_ID, <이름>_SECRET)를 넣은 것만 켜진다. 번호와 이름, 이메일(Google만)만 읽고 토큰은 저장하지 않는다.
 const text = (v) => typeof v === 'string' && v.trim() ? v.trim().slice(0, 100) : null
 const ALL = {
   google: { name: 'Google', auth: 'https://accounts.google.com/o/oauth2/v2/auth', token: 'https://oauth2.googleapis.com/token', me: 'https://openidconnect.googleapis.com/v1/userinfo', more: { scope: 'openid email profile', prompt: 'select_account' }, pkce: true, read: (v) => ({ sub: v.sub, name: v.name, mail: v.email }) },
-  kakao: { name: '카카오', auth: 'https://kauth.kakao.com/oauth/authorize', token: 'https://kauth.kakao.com/oauth/token', me: 'https://kapi.kakao.com/v2/user/me', read: (v) => ({ sub: v.id, name: v.kakao_account?.profile?.nickname, mail: v.kakao_account?.email }) },
+  kakao: { name: '카카오', auth: 'https://kauth.kakao.com/oauth/authorize', token: 'https://kauth.kakao.com/oauth/token', me: 'https://kapi.kakao.com/v2/user/me', read: (v) => ({ sub: v.id, name: v.kakao_account?.profile?.nickname }) },
   naver: { name: '네이버', auth: 'https://nid.naver.com/oauth2.0/authorize', token: 'https://nid.naver.com/oauth2.0/token', me: 'https://openapi.naver.com/v1/nid/me', read: ({ response: v }) => ({ sub: v?.id, name: v?.nickname }) /* 별명만 쓴다고 검수를 받는다 */ },
 }
 const key = (id, k) => process.env[`${id.toUpperCase()}_${k}`]?.trim()
@@ -56,11 +56,13 @@ export function social(origin) {
     const state = String(q.query.state), f = flows.get(state)
     if (!f || f.id !== q.params.p || f.expires < Date.now() || sha(flow(q) ?? '') !== f.mine) return home(s, 'fail')
     flows.delete(state); s.clearCookie('gps_flow', { path: '/auth' })
-    if (typeof q.query.code !== 'string') return home(s, 'cancel')
-    let who; try { who = await whoIs(f.id, f, q.query.code, state) } catch (e) { console.error('소셜 로그인 실패', e.message); return home(s, 'fail') }
+    // 앱으로는 안내 화면 없이 바로 넘긴다. 화면을 한 번 거치면 Chrome이 앱을 열지 묻는다. 그만두거나 실패해도 브라우저에 남지 않는다
+    const app = (v) => s.redirect(302, 'gps://login?' + v), stop = (how) => f.app ? app('login=' + how) : home(s, how)
+    if (typeof q.query.code !== 'string') return stop('cancel')
+    let who; try { who = await whoIs(f.id, f, q.query.code, state) } catch (e) { console.error('소셜 로그인 실패', e.message); return stop('fail') }
     if (!f.app) return finish(q, s, who, f)
     const c = rand(); passes.set(c, { who, app: f.app, link: f.link, with: f.with, by: f.by, ask: f.ask, expires: Date.now() + 3e5 }); sweep(passes)
-    const to = 'gps://login?code=' + c; s.send(page(`<meta http-equiv="refresh" content="0;url=${to}"><h1>인시핏 앱으로 돌아가세요</h1><p>앱이 저절로 열리지 않으면 아래를 누르세요.</p><a class="b" href="${to}">인시핏 앱 열기</a>`))
+    app('code=' + c)
   })
   return r
 }

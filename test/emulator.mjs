@@ -8,9 +8,12 @@ mine(() => dbm.save([{ id: 'eg', set: { type: 'goal', title: '한강 완주', st
   { id: 'pg', set: { type: 'page', title: '장보기', fav: 1, blocks: [{ id: 'b1', type: 'checkListItem', props: { checked: false }, content: [{ type: 'text', text: '우유', styles: {} }], children: [] }, { id: 'b2', type: 'checkListItem', props: { checked: false }, content: [{ type: 'text', text: '달걀', styles: {} }], children: [] }] } },
   { id: 'bd', set: { type: 'db', title: '빈 보드', schema: [{ id: 's', name: '분류', type: 'text' }, { id: 'n', name: '금액', type: 'number', format: 'won' }], views: [{ id: 'v1', name: '보드', kind: 'board', group: 's' }, { id: 'v2', name: '금액별', kind: 'board', group: 'n', hide: ['₩1,000'] }] } },
   { id: 'md', set: { type: 'page', title: '굵은 글', blocks: [{ id: 'm1', type: 'paragraph', content: [{ type: 'text', text: '“목표”', styles: { bold: true } }, { type: 'text', text: '를 정해요', styles: {} }], children: [] }] } }], 'app'))
-const s = spawn('node', ['server/index.js'], { cwd: A, env: { ...process.env, PORT: P, ORIGINS: U, NODE_NO_WARNINGS: '1' }, stdio: 'inherit' })
+const s = spawn('node', ['--import', './test/fake-social.mjs', 'server/index.js'], { cwd: A, env: { ...process.env, SIGNUP: 'open', GOOGLE_ID: 'g', GOOGLE_SECRET: 'secret', KAKAO_ID: 'k', KAKAO_SECRET: 'secret', PORT: P, ORIGINS: U, NODE_NO_WARNINGS: '1' }, stdio: 'inherit' })
 let cut = null; const seen = [] // cut에 맞는 요청은 끊는다
-http.createServer((q, r) => { if (cut?.test(q.url)) return q.socket.destroy(); seen.push(q.url); const u = http.request({ port: P, path: q.url, method: q.method, headers: q.headers }, (x) => { r.writeHead(x.statusCode, x.headers); x.pipe(r) }); u.on('error', () => r.destroy()); r.on('close', () => u.destroy()); q.pipe(u) }).listen(Q)
+http.createServer((q, r) => { if (cut?.test(q.url)) return q.socket.destroy(); seen.push(q.url)
+  // 소셜 회사의 로그인 화면 대신: Google은 동의를 눌러야 넘어가고, 카카오는 이미 동의한 것처럼 바로 넘어간다
+  if (q.url.startsWith('/fake?')) { const v = new URL(q.url, U).searchParams, to = `${v.get('redirect_uri')}?code=${v.get('client_id') === 'g' ? 71 : 72}&state=${v.get('state')}`; if (v.get('client_id') === 'k') return r.writeHead(302, { Location: to }).end(); return r.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }).end(`<meta name=viewport content="width=device-width"><h1>가짜 동의 화면</h1><p><a style="font-size:30px" href="${to}">동의하기</a>`) }
+  const u = http.request({ port: P, path: q.url, method: q.method, headers: q.headers }, (x) => { if (/^https:\/\/(accounts\.google|kauth\.kakao)\.com\//.test(x.headers.location)) x.headers.location = U + '/fake' + new URL(x.headers.location).search; r.writeHead(x.statusCode, x.headers); x.pipe(r) }); u.on('error', () => r.destroy()); r.on('close', () => u.destroy()); q.pipe(u) }).listen(Q)
 const W = (n) => new Promise((r) => setTimeout(r, n)), adb = (...a) => execFileSync('adb', a, { encoding: 'utf8', maxBuffer: 1 << 26 }), sh = (c) => adb('shell', c); await W(1200)
 let bad = 0; const ok = (n, v, x) => { if (!v) bad++; console.log(v ? '통과' : '실패', n, v ? '' : JSON.stringify(x)?.slice(0, 500) ?? '') }
 const shot = (n) => writeFileSync(join(SHOT, n + '.png'), execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 1 << 26 }))
@@ -81,5 +84,17 @@ if (existsSync('/tmp/preset.apk')) await part('주소를 넣어 빌드한 앱', 
   sh('pm clear ' + APP); adb('install', '-r', '/tmp/preset.apk'); sh('am start -n ' + APP + '/app.gps.MainActivity')
   await find((e) => /비밀번호/.test(e.text + e.desc), 25); shot('주소 없이 시작'); ok('주소를 묻지 않고 바로 로그인 화면이 열린다', !ui().some((e) => e.id.endsWith('/url')))
 })
-const crash = adb('logcat', '-d').split('\n').filter((l) => /FATAL EXCEPTION|ANR in (app\.gps|io\.github\.wndgur2)|GPS *: widget/.test(l)); ok('앱이 멈춘 기록이 없다', !crash.length, crash)
+await part('소셜 로그인', async () => {
+  const B = 'com.android.chrome'; if (!sh('pm list packages ' + B).includes(B)) return ok('Chrome이 있는 기기다', false)
+  // Chrome의 첫 안내 화면을 건너뛴다
+  sh(`am set-debug-app --persistent ${B}`); sh('echo "chrome --disable-fre --no-first-run --no-default-browser-check" > /data/local/tmp/chrome-command-line'); sh('am force-stop ' + B); console.log('Chrome', sh(`dumpsys package ${B}`).match(/versionName=\S+/)?.[0])
+  const open = async () => { sh('pm clear ' + APP); sh('pm grant ' + APP + ' android.permission.POST_NOTIFICATIONS'); sh('am start -n ' + APP + '/app.gps.MainActivity'); const e = await find((e) => e.id.endsWith('/url') || /Google/.test(e.text + e.desc), 25); if (e.id.endsWith('/url')) { sh(`input tap ${e.x} ${e.y}`); sh(`input text ${U}`); await tap((e) => e.id.endsWith('/save')) } }, front = () => sh('dumpsys activity activities').match(/(?:topResumedActivity|ResumedActivity)[^\n]*/)?.[0] ?? ''
+  for (const [name, tapTo] of [['Google', '동의하기'], ['카카오', null]]) {
+    await open(); await tap((e) => (e.text + e.desc).includes(name)); if (tapTo) { await find((e) => e.text === tapTo || e.desc === tapTo, 25); shot('소셜-동의'); await tap((e) => e.text === tapTo || e.desc === tapTo) }
+    const back = await until(() => front().includes('app.gps.MainActivity'), 30); shot('소셜-돌아옴-' + name); ok(`${name}: 묻는 화면 없이 앱으로 돌아온다`, back, [front(), ui().map((x) => x.text || x.desc).filter(Boolean)])
+    await find((e) => /새로 시작하기/.test(e.text + e.desc)); ok(`${name}: 로그인이 앱으로 이어진다`, true)
+  }
+})
+// 검사 도구(uiautomator)가 멈춘 기록은 알려만 주고, 우리 앱의 것만 실패로 센다
+const log = adb('logcat', '-d').split('\n'), crash = log.filter((l) => /AndroidRuntime: Process: (app\.gps|io\.github\.wndgur2)|ANR in (app\.gps|io\.github\.wndgur2)|GPS *: widget/.test(l)); log.forEach((l, i) => { if (/FATAL EXCEPTION/.test(l)) console.log(log.slice(i, i + 8).join('\n')) }); ok('앱이 멈춘 기록이 없다', !crash.length, crash)
 s.kill(); console.log(bad ? `실패 ${bad}` : '모두 통과'); process.exit(bad ? 1 : 0)

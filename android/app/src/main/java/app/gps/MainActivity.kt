@@ -37,6 +37,8 @@ import android.widget.Toast
 import android.window.OnBackInvokedCallback
 import android.window.OnBackInvokedDispatcher
 import org.json.JSONObject
+import java.security.MessageDigest
+import java.security.SecureRandom
 import java.util.UUID
 import kotlin.concurrent.thread
 
@@ -62,7 +64,7 @@ class MainActivity : Activity() {
         findViewById<View>(R.id.change).setOnClickListener { startActivity(Intent(this, SetupActivity::class.java)) }
         makeWeb()
         val hash = Links.hash(intent)
-        if (b == null || web.restoreState(b) == null) web.loadUrl("$server/" + if (hash.isNullOrEmpty()) "" else "#$hash")
+        if (finishLogin(intent)) Unit else if (b == null || web.restoreState(b) == null) web.loadUrl("$server/" + if (hash.isNullOrEmpty()) "" else "#$hash")
         Sync.schedule(this)
     }
 
@@ -93,7 +95,8 @@ class MainActivity : Activity() {
 
     private inner class Client : WebViewClient() {
         override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest): Boolean {
-            if (!r.isForMainFrame || Store.sameOrigin(r.url.toString())) return false
+            if (!r.isForMainFrame) return false
+            if (Store.sameOrigin(r.url.toString())) return SOCIAL.matches(r.url.path.orEmpty()).also { if (it) socialLogin(r.url) }
             external(r.url); return true
         }
         override fun onPageStarted(v: WebView, url: String, icon: android.graphics.Bitmap?) { ready = false; if (Store.sameOrigin(url)) v.evaluateJavascript(SAVE_JS.replace("SECRET", secret), null) }
@@ -108,6 +111,22 @@ class MainActivity : Activity() {
         override fun doUpdateVisitedHistory(v: WebView, url: String, reload: Boolean) { catchBack(v.canGoBack()) }
         override fun onRenderProcessGone(v: WebView, d: RenderProcessGoneDetail): Boolean { (v.parent as? ViewGroup)?.removeView(v); v.destroy(); if (v === web) { makeWeb(); web.loadUrl("$server/") }; return true }
     }
+
+    // ── 소셜 로그인 ──
+    // 앱 안의 웹 화면에서는 Google이 로그인을 막으므로 브라우저에서 하고 돌아온다.
+    // 이 앱만 아는 값(loginKey)이 있어야 마무리되므로, 다른 앱이 돌아오는 주소를 가로채도 쓸 수 없다.
+    private fun socialLogin(u: Uri) {
+        val key = url64(ByteArray(32).also { SecureRandom().nextBytes(it) })
+        Store.prefs.edit().putString("loginKey", key).apply()
+        external(u.buildUpon().appendQueryParameter("app", url64(MessageDigest.getInstance("SHA-256").digest(key.toByteArray()))).build())
+    }
+    private fun finishLogin(i: Intent?): Boolean {
+        val u = i?.data?.takeIf { it.scheme == "gps" && it.host == "login" } ?: return false
+        val code = u.getQueryParameter("code") ?: return false; val key = Store.prefs.getString("loginKey", null) ?: return false
+        Store.prefs.edit().remove("loginKey").apply(); failed = false
+        web.loadUrl("$server/auth/app?code=${Uri.encode(code)}&verifier=$key"); return true
+    }
+    private fun url64(b: ByteArray) = Base64.encodeToString(b, Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP)
 
     /** 어느 주소가 왜 안 열렸는지 보여 준다. */
     private fun broken(code: Int, detail: CharSequence?) {
@@ -157,6 +176,7 @@ class MainActivity : Activity() {
     override fun onNewIntent(i: Intent) {
         super.onNewIntent(i); setIntent(i)
         if (Store.server != server) { recreate(); return }
+        if (finishLogin(i)) return
         val hash = Links.hash(i) ?: return
         if (!ready) { failed = false; web.loadUrl("$server/#$hash"); return }
         // 이미 같은 곳이면 주소가 바뀌지 않으므로, 새로 만들기와 검색은 직접 알린다
@@ -197,6 +217,7 @@ class MainActivity : Activity() {
     }
 
     private companion object {
+        val SOCIAL = Regex("/auth/(?!app$)[a-z]+")
         // 앱 CSP가 blob 주소를 다시 읽는 것을 막으므로, 주소를 만들 때 원본을 잠시 들고 있다가 그대로 넘긴다.
         const val SAVE_JS = """(()=>{if(window.__gpsSave)return;window.__gpsSave=1;const B=new Map,mk=URL.createObjectURL.bind(URL),rv=URL.revokeObjectURL.bind(URL);
 URL.createObjectURL=o=>{const u=mk(o);if(o instanceof Blob)B.set(u,o);return u};URL.revokeObjectURL=u=>{setTimeout(()=>B.delete(u),2000);rv(u)};

@@ -18,7 +18,8 @@ final class OfflineTests: XCTestCase {
         let field = app.textFields.firstMatch
         need(field, "주소 칸"); field.tap(); field.typeText("http://localhost:8098"); app.buttons["열기"].firstMatch.tap()
         let word = app.webViews.secureTextFields.firstMatch
-        need(word, "비밀번호 칸"); sleep(2); word.tap(); word.typeText("offline-check\n")
+        need(word, "비밀번호 칸"); sleep(2)
+        let who = app.webViews.textFields.firstMatch; need(who, "이메일 칸"); who.tap(); who.typeText("gps"); word.tap(); word.typeText("offline-check\n")
         seeGoal("로그인한 뒤의 목표"); sleep(20) // 화면을 저장해 둘 때까지
         app.terminate(); try serve("down")
         app.launch(); seeGoal("끊긴 채로 연 목표")

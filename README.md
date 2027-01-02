@@ -29,11 +29,20 @@ npm run serve             # http://localhost:8089, MCP는 /mcp
 | 서버 검사 | `npm run check` |
 | 브라우저 검사(Chrome 필요) | `npm run check:ui` |
 | 속도 재기 | `npm run speed` |
-| 배포(Docker가 있는 서버) | `GPS_HOST=<ssh 호스트> deploy/deploy.sh` |
+| 직접 배포(Docker가 있는 서버) | `GPS_HOST=<ssh 호스트> deploy/deploy.sh` |
 | 서버에서 비밀번호 바꾸기(그 계정의 로그인과 MCP 연결은 끊김) | `docker exec -it gps-app-1 node server/password.js [이메일]` |
 | 배포된 MCP 확인 | `docker exec gps-app-1 node server/live.js https://주소` |
 
 서버에는 `/opt/gps/.env`에 `ORIGINS=https://주소`를 적어 둡니다. 여러 개면 쉼표로 나눕니다. 데이터와 백업은 `/opt/gps/data`에 있습니다.
+
+## 자동 배포
+
+main에 병합하면 GitHub Actions가 검사를 돌리고, 통과하면 서버가 그 커밋을 받아 빌드합니다. 띄우기 전에 DB를 백업하고, 새 버전이 응답하지 않으면 이전 버전으로 되돌립니다. 문서와 안드로이드, 애플 코드만 바뀌면 배포하지 않습니다.
+
+- **켜고 끄기**: 저장소 Actions 변수 `AUTO_DEPLOY`가 `on`일 때만 배포
+- **다시 배포**: Actions의 web에서 Run workflow
+- **서버**: `deploy/ci.sh`를 `/opt/gps/ci.sh`에 두고, 배포 전용 공개 키를 `authorized_keys`에 `restrict,command="/opt/gps/ci.sh" ssh-ed25519 …`로 등록
+- **GitHub**: main만 쓸 수 있는 `production` 환경에 비밀값 `DEPLOY_KEY`, `DEPLOY_KNOWN_HOSTS`, `DEPLOY_HOST`, `DEPLOY_PORT`(기본 22), `DEPLOY_USER`, `DEPLOY_URL`(`https://주소`)
 
 ## 계정
 
